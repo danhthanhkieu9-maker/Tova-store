@@ -15,12 +15,14 @@
  */
 
 const PBKDF2_ITERATIONS = 100000;
-const SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 ngày
+const SESSION_TTL_SEC = 24 * 60 * 60; // 24 giờ
 const ORDER_TTL_MS = 15 * 60 * 1000; // 15 phút
 const MIN_TOPUP_VND = 10000;
 const MAX_TOPUP_VND = 50000000;
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
+const DEFAULT_FRONTEND_ORIGIN = "https://danhthanhkieu9-maker.github.io";
+const LOCALHOST_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -62,18 +64,28 @@ function vndToCoins(amountVnd, env) {
     return Math.floor(amountVnd / getCoinRate(env));
 }
 
+function normalizeOriginValue(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return "";
+    if (trimmed === "*") return "*";
+    try {
+        return new URL(trimmed).origin;
+    } catch (_) {
+        return trimmed.replace(/\/+$/, "");
+    }
+}
+
 function getCorsHeaders(request, env) {
-    const reqOrigin = request.headers.get("Origin") || "";
-    const configured = String(env?.FRONTEND_ORIGIN || "").trim();
+    const reqOrigin = normalizeOriginValue(request.headers.get("Origin") || "");
+    const configured = String(env?.FRONTEND_ORIGIN || DEFAULT_FRONTEND_ORIGIN).trim();
     const allowedList = configured
-        ? configured.split(",").map(s => s.trim()).filter(Boolean)
-        : [];
+        .split(",")
+        .map(normalizeOriginValue)
+        .filter(Boolean);
 
     let allowOrigin = "";
     if (reqOrigin) {
-        if (allowedList.length === 0) {
-            allowOrigin = reqOrigin;
-        } else if (allowedList.includes("*") || allowedList.includes(reqOrigin)) {
+        if (LOCALHOST_ORIGIN_REGEX.test(reqOrigin) || allowedList.includes("*") || allowedList.includes(reqOrigin)) {
             allowOrigin = reqOrigin;
         }
     } else if (allowedList.length > 0 && allowedList[0] !== "*") {
@@ -83,8 +95,9 @@ function getCorsHeaders(request, env) {
     const headers = {
         "Vary": "Origin",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
-        "Access-Control-Allow-Credentials": "true"
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Max-Age": "86400"
     };
     if (allowOrigin) {
         headers["Access-Control-Allow-Origin"] = allowOrigin;
@@ -334,7 +347,7 @@ async function verifyUserSession(token, secret) {
 }
 
 function buildSessionCookieHeader(token, env, clear = false) {
-    const rawSameSite = String(env?.COOKIE_SAMESITE || "Lax").trim();
+    const rawSameSite = String(env?.COOKIE_SAMESITE || "None").trim();
     const sameSite = rawSameSite === "None" ? "None" : (rawSameSite === "Strict" ? "Strict" : "Lax");
     if (clear) {
         return `tova_store_session=; Path=/; HttpOnly; Secure; SameSite=${sameSite}; Max-Age=0`;
@@ -860,6 +873,18 @@ export default {
     },
 
     async fetch(request, env, ctx) {
+        try {
+            return await handleStoreFetch(request, env, ctx);
+        } catch (err) {
+            return jsonResp(request, env, {
+                success: false,
+                message: "Lỗi máy chủ nội bộ, vui lòng thử lại sau!"
+            }, 500);
+        }
+    }
+};
+
+async function handleStoreFetch(request, env, ctx) {
         const url = new URL(request.url);
         const path = url.pathname;
         const method = request.method;
@@ -1635,5 +1660,4 @@ export default {
         }
 
         return jsonResp(request, env, { success: false, message: "Not Found" }, 404);
-    }
-};
+}

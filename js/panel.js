@@ -92,7 +92,7 @@
                                 </div>
                             </div>
                         </div>
-                        <a href="index.html#pricing" class="btn btn-primary btn-sm">Mua Key Ngay</a>
+                        <a href="./index.html#pricing" class="btn btn-primary btn-sm">Mua Key Ngay</a>
                     </div>
                 </section>
             `;
@@ -164,7 +164,7 @@
                 <div class="empty-state">
                     <h3>Bạn chưa sở hữu mã Key TovaCore nào</h3>
                     <p>Chọn gói Key phù hợp để kích hoạt trọn bộ 15 module TovaCore v1.2.4 ngay lập tức.</p>
-                    <a href="index.html#pricing" class="btn btn-primary">Đi tới Cửa hàng chọn gói</a>
+                    <a href="./index.html#pricing" class="btn btn-primary">Đi tới Cửa hàng chọn gói</a>
                 </div>
             `;
             return;
@@ -622,7 +622,8 @@
 
         document.getElementById("panelLogoutBtn")?.addEventListener("click", async () => {
             await API.request("/api/auth/logout", { method: "POST" });
-            window.location.href = "index.html";
+            API.setStoredToken("");
+            window.location.href = "./index.html";
         });
 
         document.getElementById("renewModalCloseBtn")?.addEventListener("click", closeRenewModal);
@@ -675,8 +676,8 @@
         currentUser = await API.getMe();
 
         if (!currentUser) {
-            const qs = window.location.search || "";
-            window.location.href = `auth.html?redirect=${encodeURIComponent("panel.html" + qs)}`;
+            API.setStoredToken("");
+            window.location.href = "./index.html";
             return;
         }
 

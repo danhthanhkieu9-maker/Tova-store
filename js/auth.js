@@ -8,13 +8,13 @@
     function getSafeDestination() {
         const buyPlan = params.get("buy");
         if (buyPlan && /^[a-zA-Z0-9_-]{1,20}$/.test(buyPlan)) {
-            return `index.html?buy=${encodeURIComponent(buyPlan)}`;
+            return `./index.html?buy=${encodeURIComponent(buyPlan)}`;
         }
-        const redirect = String(params.get("redirect") || "").trim();
+        const redirect = String(params.get("redirect") || "").trim().replace(/^\.\//, "");
         if (redirect && /^(index|panel)\.html(\?[a-zA-Z0-9_=&%-]*)?$/.test(redirect)) {
-            return redirect;
+            return `./${redirect}`;
         }
-        return "panel.html";
+        return "./panel.html";
     }
 
     function showError(msg) {

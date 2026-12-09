@@ -16,11 +16,11 @@ database_id = "YOUR_D1_DATABASE_ID"
 # Biến công khai (có thể điền hoặc ghi đè bằng Cloudflare Secret / Dashboard Variables)
 [vars]
 COIN_RATE_VND = "1"
-COOKIE_SAMESITE = "Lax"
+COOKIE_SAMESITE = "None"
+FRONTEND_ORIGIN = "https://danhthanhkieu9-maker.github.io"
 PLUGIN_VERSION = "1.2.4"
 PLUGIN_MC_VERSION = "Paper / Folia 26.3"
 PLUGIN_FILENAME = "TovaCore-v1.2.4.jar"
-# FRONTEND_ORIGIN = "https://tovacore.pages.dev"
 # GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com"
 # BANK_ID = "MB"
 # BANK_ACCOUNT_NO = "YOUR_ACCOUNT_NUMBER"

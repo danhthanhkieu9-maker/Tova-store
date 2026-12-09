@@ -148,8 +148,13 @@
 
         if (res.ok && data && data.session_token && (path === "/api/auth/login" || path === "/api/auth/register" || path === "/api/auth/google")) {
             setStoredToken(data.session_token);
-        } else if (path === "/api/auth/logout" || (res.status === 401 && path === "/api/me")) {
+        } else if (path === "/api/auth/logout") {
             setStoredToken("");
+        } else if (res.status === 401 && path !== "/api/auth/login" && path !== "/api/auth/register" && path !== "/api/auth/google") {
+            setStoredToken("");
+            if (!options.silentAuthCheck && /panel\.html$/i.test(window.location.pathname)) {
+                window.location.href = "./index.html";
+            }
         }
 
         return { ok: res.ok, status: res.status, data };
@@ -193,7 +198,7 @@
 
     async function getMe() {
         try {
-            const res = await request("/api/me");
+            const res = await request("/api/me", { silentAuthCheck: true });
             if (res.ok && res.data?.success && res.data.user) {
                 return res.data.user;
             }
@@ -444,7 +449,7 @@
                     </div>
                     <div style="display:grid; gap:10px;">
                         <button type="button" class="btn btn-primary btn-block" id="qrDownloadPluginBtn">⬇️ Tải Plugin ${escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}</button>
-                        <a href="panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
+                        <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
                     </div>
                 `;
             } else if (order.order_type === "DIRECT_RENEW") {
@@ -481,6 +486,8 @@
         request,
         loadPublicConfig,
         getMe,
+        getStoredToken,
+        setStoredToken,
         downloadPlugin,
         initGoogleButton,
         QrModal,

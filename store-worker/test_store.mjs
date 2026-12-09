@@ -81,7 +81,7 @@ const env = {
     DB: makeD1(sqlite),
     COIN_RATE_VND: "1",
     COOKIE_SAMESITE: "Lax",
-    FRONTEND_ORIGIN: "https://tovacore.pages.dev",
+    FRONTEND_ORIGIN: "https://danhthanhkieu9-maker.github.io/Tova-store/",
     GOOGLE_CLIENT_ID: "test-client-id.apps.googleusercontent.com",
     STORE_SESSION_SECRET: "s".repeat(48),
     BANK_WEBHOOK_SECRET: "wh_secret_998877665544332211",
@@ -104,7 +104,7 @@ function assert(cond, msg) {
 }
 
 async function req(method, urlPath, { body, cookie, headers = {} } = {}) {
-    const hdrs = { "CF-Connecting-IP": "10.10.10.1", "Origin": "https://tovacore.pages.dev", ...headers };
+    const hdrs = { "CF-Connecting-IP": "10.10.10.1", "Origin": "https://danhthanhkieu9-maker.github.io", ...headers };
     if (body !== undefined) hdrs["Content-Type"] = "application/json";
     if (cookie) hdrs["Cookie"] = cookie;
     const r = await workerMod.default.fetch(new Request("https://store.example.workers.dev" + urlPath, {
@@ -344,4 +344,72 @@ const rawDlExt = await workerMod.default.fetch(new Request("https://store.exampl
 assert(rawDlExt.status === 302 && rawDlExt.headers.get("Location") === env.PLUGIN_DOWNLOAD_URL, "External URL redirect failed");
 console.log("[PASS 10] Tải Plugin (.jar) bảo vệ theo Key còn hạn (401 chưa login / 403 chưa mua / 200 R2 stream / 302 URL)");
 
-console.log("\n=== TẤT CẢ 10/10 BỘ TEST BACKEND ĐẠT 100% ===");
+// TEST 11: CORS CHÉO TÊN MIỀN GITHUB PAGES (OPTIONS 204 + Max-Age 86400 + localhost + CORS trên lỗi 401/503 + Bearer Token 24h không Cookie + dl_token)
+const ghOrigin = "https://danhthanhkieu9-maker.github.io";
+const preflight = await workerMod.default.fetch(new Request("https://tovacore-store.lemdanh8.workers.dev/api/me/keys", {
+    method: "OPTIONS",
+    headers: { "Origin": ghOrigin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "Content-Type, Authorization" }
+}), env, {});
+assert(preflight.status === 204, "OPTIONS must return 204");
+assert(preflight.headers.get("Access-Control-Allow-Origin") === ghOrigin, "CORS origin failed to strip /Tova-store/ path!");
+assert(preflight.headers.get("Access-Control-Allow-Methods") === "GET, POST, OPTIONS", "Wrong CORS methods");
+assert(preflight.headers.get("Access-Control-Allow-Headers") === "Content-Type, Authorization", "Wrong CORS headers");
+assert(preflight.headers.get("Access-Control-Allow-Credentials") === "true", "Missing Allow-Credentials");
+assert(preflight.headers.get("Access-Control-Max-Age") === "86400", "Missing Max-Age 86400");
+
+// Localhost origin test
+const localPre = await workerMod.default.fetch(new Request("https://tovacore-store.lemdanh8.workers.dev/api/config", {
+    method: "OPTIONS",
+    headers: { "Origin": "http://localhost:5500" }
+}), env, {});
+assert(localPre.status === 204 && localPre.headers.get("Access-Control-Allow-Origin") === "http://localhost:5500", "Localhost CORS failed");
+
+// Error 401 & 503 still carry CORS headers
+const err401 = await workerMod.default.fetch(new Request("https://tovacore-store.lemdanh8.workers.dev/api/me", {
+    method: "GET",
+    headers: { "Origin": ghOrigin }
+}), env, {});
+assert(err401.status === 401 && err401.headers.get("Access-Control-Allow-Origin") === ghOrigin, "401 missing CORS header!");
+const err503 = await workerMod.default.fetch(new Request("https://tovacore-store.lemdanh8.workers.dev/api/config", {
+    method: "GET",
+    headers: { "Origin": ghOrigin }
+}), { FRONTEND_ORIGIN: env.FRONTEND_ORIGIN }, {});
+assert(err503.status === 503 && err503.headers.get("Access-Control-Allow-Origin") === ghOrigin, "503 missing CORS header!");
+
+// Bearer-only authentication (NO Cookie header at all!) + verify 24h exp + 0 leak fields
+const loginBearer = await req("POST", "/api/auth/login", {
+    body: { identifier: "alpha@example.com", password: "Password123!" }
+});
+assert(loginBearer.status === 200 && typeof loginBearer.json.session_token === "string", "Missing session_token on login: " + JSON.stringify(loginBearer.json));
+const bearerTok = loginBearer.json.session_token;
+const tokPayload = JSON.parse(Buffer.from(bearerTok.split(".")[0], "base64url").toString("utf8"));
+assert(tokPayload.exp - tokPayload.iat === 86400, "Session token TTL must be 24h (86400s), got " + (tokPayload.exp - tokPayload.iat));
+
+const keysViaBearer = await req("GET", "/api/me/keys", {
+    headers: { "Authorization": "Bearer " + bearerTok }
+});
+assert(keysViaBearer.status === 200 && keysViaBearer.json.keys.length === 1, "Bearer /api/me/keys failed");
+const bearerKeysStr = JSON.stringify(keysViaBearer.json);
+for (const forbidden of ["leak", "LOCKED", "server_id", "ip_anomaly", "\"status\""]) {
+    assert(!bearerKeysStr.toLowerCase().includes(forbidden.toLowerCase()), "Bearer /api/me/keys leaked " + forbidden);
+}
+
+// Download check via Bearer -> returns 60s dl_token -> download works with ONLY dl_token (no cookie, no bearer)
+const dlCheckBearer = await req("GET", "/api/download/plugin?check=1", {
+    headers: { "Authorization": "Bearer " + bearerTok }
+});
+assert(dlCheckBearer.status === 200 && dlCheckBearer.json.dl_token, "Missing dl_token in check=1");
+// Ensure dl_token CANNOT be abused as Bearer token on /api/me
+const dlAbuse = await req("GET", "/api/me", {
+    headers: { "Authorization": "Bearer " + dlCheckBearer.json.dl_token }
+});
+assert(dlAbuse.status === 401, "dl_token must NOT authenticate /api/me!");
+// Real download using ONLY dl_token succeeds (302 to env.PLUGIN_DOWNLOAD_URL)
+const dlByTicket = await workerMod.default.fetch(new Request(
+    "https://tovacore-store.lemdanh8.workers.dev/api/download/plugin?dl_token=" + encodeURIComponent(dlCheckBearer.json.dl_token),
+    { method: "GET", headers: { "Origin": ghOrigin } }
+), env, {});
+assert(dlByTicket.status === 302 && dlByTicket.headers.get("Location") === env.PLUGIN_DOWNLOAD_URL, "Download by dl_token failed");
+console.log("[PASS 11] CORS GitHub Pages (OPTIONS 204, Max-Age 86400, localhost, 401/503) + Bearer 24h không Cookie + vé dl_token 60s");
+
+console.log("\n=== TẤT CẢ 11/11 BỘ TEST BACKEND ĐẠT 100% ===");

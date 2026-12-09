@@ -108,17 +108,17 @@
         }
 
         actions.innerHTML = `
-            <a href="panel.html?tab=topup" class="coin-pill" title="Nạp thêm Coin">
+            <a href="./panel.html?tab=topup" class="coin-pill" title="Nạp thêm Coin">
                 🪙 <span class="mono">${Number(currentUser.coin_balance || 0).toLocaleString("vi-VN")}</span> Coin
             </a>
-            <a href="panel.html" class="btn btn-primary btn-sm">Panel Key</a>
+            <a href="./panel.html" class="btn btn-primary btn-sm">Panel Key</a>
             <button type="button" class="btn btn-ghost btn-sm" id="navLogoutBtn">Đăng xuất</button>
         `;
         document.getElementById("navLogoutBtn").addEventListener("click", async () => {
             await API.request("/api/auth/logout", { method: "POST" });
+            API.setStoredToken("");
             currentUser = null;
-            renderNavbar();
-            API.showToast("Đã đăng xuất tài khoản!", "info");
+            window.location.href = "./index.html";
         });
     }
 
@@ -231,7 +231,7 @@
                     Số dư ví chưa đủ! Bạn cần thêm <strong>${API.formatCoin(shortfallCoin)}</strong> để thanh toán gói này.
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <a href="panel.html?tab=topup&amount=${suggestedTopupVnd}" class="btn btn-outline btn-sm btn-block">
+                    <a href="./panel.html?tab=topup&amount=${suggestedTopupVnd}" class="btn btn-outline btn-sm btn-block">
                         Nạp thêm Coin
                     </a>
                     <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSwitchDirectBank">
@@ -344,7 +344,7 @@
                     <button type="button" class="btn btn-primary btn-block" id="downloadAfterBuyBtn">
                         ⬇️ Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
                     </button>
-                    <a href="panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
+                    <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
                 </div>
             </div>
         `;
