@@ -1,47 +1,35 @@
 /**
  * ==============================================================================
- * Cấu hình trung tâm TovaCore Store — Chạy 100% độc lập trên GitHub Pages
- * (Không cần Cloudflare Worker hay bất kỳ máy chủ backend ngoài nào)
+ * Cấu hình trung tâm TovaCore Store — Đồng bộ 100% với Admin Panel & Cloudflare D1
+ * Chạy mượt trên https://store.topmc.asia/ và https://danhthanhkieu9-maker.github.io/Tova-store/
  * ==============================================================================
  */
 window.TOVACORE_CONFIG = {
-    // --------------------------------------------------------------------------
-    // 1. THÔNG TIN NGÂN HÀNG NHẬN TIỀN VIETQR & LIÊN HỆ ADMIN DUYỆT ĐƠN
-    // --------------------------------------------------------------------------
-    BANK_ID: "MB",                          // Mã ngân hàng VietQR (VD: MB, VCB, TCB, ACB, BIDV, TPB, VPB...)
-    BANK_ACCOUNT_NO: "0123456789",          // Số tài khoản nhận tiền của bạn
-    BANK_ACCOUNT_NAME: "TOVACORE ADMIN",    // Tên chủ tài khoản viết hoa không dấu
+    // URL Store API Worker (dùng chung Cloudflare D1 với Admin Panel — không dấu '/' ở cuối)
+    API_BASE_URL: "https://tovacore-store.lemdanh8.workers.dev",
 
-    // Link Discord / Zalo Admin để khách gửi mã đơn sau khi chuyển khoản
+    // Thông tin ngân hàng dự phòng hiển thị VietQR (ưu tiên cấu hình từ Worker Secrets nếu có)
+    BANK_ID: "MB",
+    BANK_ACCOUNT_NO: "0123456789",
+    BANK_ACCOUNT_NAME: "TOVACORE ADMIN",
+
+    // Link Discord / Zalo Admin để khách gửi mã đơn cho Admin duyệt nhanh 1 chạm trên Tova-admin
     ADMIN_DISCORD_URL: "https://discord.gg/tovacore",
     ADMIN_ZALO_URL: "https://zalo.me/0123456789",
 
-    // Chế độ duyệt tự động để TEST giao diện trên trình duyệt:
-    // - false (mặc định vận hành thật): Bấm xác nhận sẽ sao chép mã đơn + thông tin để gửi Admin duyệt.
-    // - true  (chế độ test giao diện) : Bấm xác nhận sẽ tự cộng Coin / cấp Key / gia hạn ngay lập tức.
-    DEMO_AUTO_APPROVE: false,
-
-    // --------------------------------------------------------------------------
-    // 2. TỶ LỆ COIN & MỆNH GIÁ NẠP NHANH
-    // --------------------------------------------------------------------------
-    COIN_RATE_VND: 1,                       // 1 VNĐ = 1 Coin
+    // Tỷ lệ quy đổi Coin & chu kỳ kiểm tra trạng thái duyệt đơn tự động (4.5 giây)
+    COIN_RATE_VND: 1,
+    QR_POLL_INTERVAL_MS: 4500,
     TOPUP_PRESETS: [50000, 100000, 200000, 500000],
 
-    // --------------------------------------------------------------------------
-    // 3. THÔNG TIN TẢI PLUGIN CHO KHÁCH HÀNG ĐÃ CÓ KEY CÒN HẠN
-    // --------------------------------------------------------------------------
+    // Thông tin mặc định gói Plugin (tự đồng bộ bản mới nhất do Admin upload từ Tova-admin)
     PLUGIN: {
         name: "TovaCore",
         version: "1.2.4",
         mc_version: "Paper / Folia 26.3",
-        filename: "TovaCore-v1.2.4.jar",
-        // Dán link tải tệp .jar (Google Drive / GitHub Release / MediaFire...) vào đây (để trống nếu gửi qua Discord/Zalo)
-        download_url: ""
+        filename: "TovaCore-v1.2.4.jar"
     },
 
-    // --------------------------------------------------------------------------
-    // 4. BẢNG GIÁ CÁC GÓI KEY & GIA HẠN
-    // --------------------------------------------------------------------------
     PLANS: [
         {
             id: "30d",
