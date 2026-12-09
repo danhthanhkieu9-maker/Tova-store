@@ -1,0 +1,487 @@
+/**
+ * Logic Trang Cửa Hàng TovaCore Store (index.html)
+ * - Hiển thị 15 module TovaCore v1.2.4 & Bảng giá Key (VNĐ + Coin)
+ * - Bắt buộc đăng nhập trước khi mua (tự nhớ đúng gói đang chọn sau khi đăng nhập)
+ * - Hỗ trợ 2 phương thức thanh toán: Ví Coin (kèm cảnh báo thiếu Coin) & Mua nhanh bằng Bank VietQR
+ */
+(function () {
+    const CFG = window.TOVACORE_CONFIG;
+    const API = window.TovaStore;
+
+    const TOVACORE_MODULES = [
+        { icon: "🏛️", name: "AH (Auction House)", desc: "Chợ đấu giá vật phẩm đa luồng tối ưu Folia, hỗ trợ lọc danh mục và tìm kiếm tức thì." },
+        { icon: "📦", name: "Order", desc: "Hệ thống đặt thu mua vật phẩm (Buy Order) giúp thị trường SMP tự vận hành sôi động." },
+        { icon: "💰", name: "Economy", desc: "Hệ thống tiền tệ lõi siêu nhẹ, tương thích hoàn toàn với Vault và VaultUnlocked." },
+        { icon: "🛒", name: "Shop", desc: "Cửa hàng GUI nhiều danh mục, cấu hình giá mua/bán theo stack cực kỳ linh hoạt." },
+        { icon: "🪙", name: "CoinShop", desc: "Cửa hàng tiêu điểm Coin riêng biệt phục vụ hệ thống ưu đãi và vật phẩm đặc biệt." },
+        { icon: "📋", name: "TovaMenu", desc: "Trình dựng Menu GUI tùy chỉnh hỗ trợ PlaceholderAPI và chạy lệnh tương tác mượt." },
+        { icon: "🔔", name: "AntiLogs Discord", desc: "Phát hiện hành vi bất thường và đẩy cảnh báo chi tiết trực tiếp về Discord Webhook." },
+        { icon: "🛡️", name: "AntiDupe", desc: "Lớp phòng thủ chặn các lỗi nhân bản vật phẩm rương, shulker và chunk trên Folia." },
+        { icon: "🧭", name: "Spawn", desc: "Quản lý điểm hồi sinh trung tâm, hỗ trợ đếm ngược dịch chuyển an toàn chống combat." },
+        { icon: "🌍", name: "RTP", desc: "Dịch chuyển ngẫu nhiên (Random Teleport) bất đồng bộ giữ ổn định TPS khi đông người." },
+        { icon: "🔧", name: "Maintenance", desc: "Bật/tắt chế độ bảo trì máy chủ tức thì kèm danh sách cho phép và thông báo riêng." },
+        { icon: "✨", name: "MOTD", desc: "Hiển thị MOTD màu Hex/Gradient bắt mắt, tùy chỉnh theo trạng thái hoạt động máy chủ." },
+        { icon: "⚔️", name: "SpearSwap", desc: "Tinh chỉnh cơ chế PvP đổi vũ khí mượt mà, cân bằng trải nghiệm giao tranh." },
+        { icon: "🟣", name: "PearlCooldown", desc: "Kiểm soát thời gian hồi Ender Pearl chống spam và lợi dụng lỗi kẹt địa hình." },
+        { icon: "🎉", name: "TovaJoin", desc: "Tùy biến thông báo vào/thoát game, title chào mừng và hiệu ứng âm thanh sinh động." }
+    ];
+
+    let currentUser = null;
+    let pendingPlanId = null;
+
+    function getPlanById(planId) {
+        return (CFG.PLANS || []).find(p => p.id === planId) || null;
+    }
+
+    function getPlanPriceCoin(plan) {
+        if (!plan) return 0;
+        if (Number.isFinite(Number(plan.price_coin)) && Number(plan.price_coin) > 0) {
+            return Number(plan.price_coin);
+        }
+        return API.vndToCoin(plan.price_vnd);
+    }
+
+    function renderModules() {
+        const grid = document.getElementById("modulesGrid");
+        if (!grid) return;
+        grid.innerHTML = TOVACORE_MODULES.map(m => `
+            <article class="module-card">
+                <div class="module-icon">${m.icon}</div>
+                <h3>${API.escapeHtml(m.name)}</h3>
+                <p>${API.escapeHtml(m.desc)}</p>
+            </article>
+        `).join("");
+    }
+
+    function renderPricing() {
+        const grid = document.getElementById("pricingGrid");
+        if (!grid) return;
+        const rate = Number(CFG.COIN_RATE_VND || 1);
+        const rateNote = document.getElementById("pricingRateNote");
+        if (rateNote) {
+            rateNote.innerHTML = `Hỗ trợ thanh toán linh hoạt bằng <strong>Ví Coin</strong> (1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ) hoặc <strong>Mua nhanh bằng Bank VietQR</strong> không cần nạp trước.`;
+        }
+
+        grid.innerHTML = (CFG.PLANS || []).map(plan => {
+            const coinPrice = getPlanPriceCoin(plan);
+            const durationText = plan.days ? `Thời hạn sử dụng ${plan.days} ngày` : "Sử dụng vĩnh viễn không giới hạn";
+            const badgeHtml = plan.badge ? `<span class="plan-badge">${API.escapeHtml(plan.badge)}</span>` : "";
+            return `
+                <article class="plan-card ${plan.featured ? "featured" : ""}">
+                    ${badgeHtml}
+                    <div>
+                        <h3 class="plan-name">${API.escapeHtml(plan.name)}</h3>
+                        <p class="plan-duration">${API.escapeHtml(durationText)}</p>
+                        <div class="plan-price-vnd">${API.formatVnd(plan.price_vnd)}</div>
+                        <div class="plan-price-coin">Hoặc ${API.formatCoin(coinPrice)}</div>
+                        <ul class="plan-features">
+                            <li>Đầy đủ 15 module TovaCore v1.2.4</li>
+                            <li>Tương thích gốc Paper &amp; Folia 26.3</li>
+                            <li>Cấp Key tự động ngay sau khi thanh toán</li>
+                            <li>${plan.days ? "Gia hạn thêm ngày trực tiếp trong Panel" : "Miễn phí cập nhật, không cần gia hạn"}</li>
+                        </ul>
+                    </div>
+                    <button type="button" class="btn ${plan.featured ? "btn-primary" : "btn-outline"} btn-block" data-buy-plan="${API.escapeHtml(plan.id)}">
+                        Mua ngay
+                    </button>
+                </article>
+            `;
+        }).join("");
+
+        grid.querySelectorAll("[data-buy-plan]").forEach(btn => {
+            btn.addEventListener("click", () => handleBuyClick(btn.dataset.buyPlan));
+        });
+    }
+
+    function renderNavbar() {
+        const actions = document.getElementById("navActions");
+        if (!actions) return;
+
+        if (!currentUser) {
+            actions.innerHTML = `
+                <button type="button" class="btn btn-outline btn-sm" id="navLoginBtn">Đăng nhập</button>
+                <button type="button" class="btn btn-primary btn-sm" id="navRegisterBtn">Đăng ký</button>
+            `;
+            document.getElementById("navLoginBtn").addEventListener("click", () => openAuthModal("login", null));
+            document.getElementById("navRegisterBtn").addEventListener("click", () => openAuthModal("register", null));
+            return;
+        }
+
+        actions.innerHTML = `
+            <a href="panel.html?tab=topup" class="coin-pill" title="Nạp thêm Coin">
+                🪙 <span class="mono">${Number(currentUser.coin_balance || 0).toLocaleString("vi-VN")}</span> Coin
+            </a>
+            <a href="panel.html" class="btn btn-primary btn-sm">Panel Key</a>
+            <button type="button" class="btn btn-ghost btn-sm" id="navLogoutBtn">Đăng xuất</button>
+        `;
+        document.getElementById("navLogoutBtn").addEventListener("click", async () => {
+            await API.request("/api/auth/logout", { method: "POST" });
+            currentUser = null;
+            renderNavbar();
+            API.showToast("Đã đăng xuất tài khoản!", "info");
+        });
+    }
+
+    // ==================== AUTH MODAL ====================
+
+    function switchAuthTab(mode) {
+        const loginForm = document.getElementById("modalLoginForm");
+        const regForm = document.getElementById("modalRegisterForm");
+        const errBox = document.getElementById("authModalError");
+        if (errBox) errBox.style.display = "none";
+
+        document.querySelectorAll("[data-auth-tab]").forEach(b => {
+            b.classList.toggle("active", b.dataset.authTab === mode);
+        });
+        if (loginForm) loginForm.style.display = mode === "login" ? "block" : "none";
+        if (regForm) regForm.style.display = mode === "register" ? "block" : "none";
+    }
+
+    function showAuthError(msg) {
+        const el = document.getElementById("authModalError");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+    }
+
+    function openAuthModal(mode = "login", planId = null) {
+        pendingPlanId = planId;
+        const modal = document.getElementById("authModal");
+        const banner = document.getElementById("authPendingBanner");
+        const title = document.getElementById("authModalTitle");
+        const plan = planId ? getPlanById(planId) : null;
+
+        if (plan && banner) {
+            title.textContent = "Đăng nhập để mua Key";
+            banner.innerHTML = `Bạn đang chọn <strong>${API.escapeHtml(plan.name)} (${API.formatVnd(plan.price_vnd)})</strong>. Sau khi đăng nhập, hệ thống sẽ tự động mở hộp thoại thanh toán cho gói này.`;
+            banner.style.display = "block";
+        } else if (banner) {
+            title.textContent = mode === "register" ? "Tạo tài khoản TovaCore" : "Đăng nhập tài khoản";
+            banner.style.display = "none";
+        }
+
+        switchAuthTab(mode);
+        modal.classList.add("open");
+
+        API.initGoogleButton(document.getElementById("modalGoogleBtn"), (user) => {
+            onAuthCompleted(user);
+        });
+    }
+
+    function closeAuthModal() {
+        const modal = document.getElementById("authModal");
+        if (modal) modal.classList.remove("open");
+    }
+
+    function onAuthCompleted(user) {
+        currentUser = user;
+        closeAuthModal();
+        renderNavbar();
+
+        if (pendingPlanId) {
+            const targetPlanId = pendingPlanId;
+            pendingPlanId = null;
+            openCheckoutModal(targetPlanId);
+        }
+    }
+
+    // ==================== CHECKOUT MODAL ====================
+
+    function handleBuyClick(planId) {
+        const plan = getPlanById(planId);
+        if (!plan) return;
+        if (!currentUser) {
+            openAuthModal("login", plan.id);
+            return;
+        }
+        openCheckoutModal(plan.id);
+    }
+
+    function closeCheckoutModal() {
+        const modal = document.getElementById("checkoutModal");
+        if (modal) modal.classList.remove("open");
+    }
+
+    function openCheckoutModal(planId) {
+        const plan = getPlanById(planId);
+        if (!plan || !currentUser) return;
+
+        const body = document.getElementById("checkoutModalBody");
+        const title = document.getElementById("checkoutModalTitle");
+        title.textContent = `Thanh toán — ${plan.name}`;
+
+        const costCoin = getPlanPriceCoin(plan);
+        const userCoins = Number(currentUser.coin_balance || 0);
+        const hasEnoughCoin = userCoins >= costCoin;
+        const shortfallCoin = Math.max(0, costCoin - userCoins);
+        const rate = Number(CFG.COIN_RATE_VND || 1);
+        const rawShortfallVnd = shortfallCoin * rate;
+        const suggestedTopupVnd = Math.max(10000, Math.ceil(rawShortfallVnd / 1000) * 1000);
+
+        let coinActionHtml = "";
+        if (hasEnoughCoin) {
+            coinActionHtml = `
+                <button type="button" class="btn btn-primary btn-block" id="btnPayWithCoin">
+                    Thanh toán ngay (${API.formatCoin(costCoin)})
+                </button>
+            `;
+        } else {
+            coinActionHtml = `
+                <div class="alert-box alert-warn" style="margin-bottom: 10px;">
+                    Số dư ví chưa đủ! Bạn cần thêm <strong>${API.formatCoin(shortfallCoin)}</strong> để thanh toán gói này.
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <a href="panel.html?tab=topup&amount=${suggestedTopupVnd}" class="btn btn-outline btn-sm btn-block">
+                        Nạp thêm Coin
+                    </a>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSwitchDirectBank">
+                        Đổi sang Mua nhanh Bank
+                    </button>
+                </div>
+            `;
+        }
+
+        body.innerHTML = `
+            <div class="bank-info-list" style="margin-bottom: 16px;">
+                <div class="bank-row">
+                    <span class="bank-row-label">Sản phẩm</span>
+                    <span class="bank-row-val">TovaCore v1.2.4 (${API.escapeHtml(plan.name)})</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Giá thanh toán</span>
+                    <span class="bank-row-val" style="color:var(--gold);">${API.formatVnd(plan.price_vnd)} / ${API.formatCoin(costCoin)}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Số dư ví hiện tại</span>
+                    <span class="bank-row-val mono">${API.formatCoin(userCoins)}</span>
+                </div>
+            </div>
+
+            <div class="pay-method-card">
+                <div class="pay-method-head">
+                    <h3>🪙 1. Thanh toán bằng Ví Coin</h3>
+                    <span class="plan-chip">${API.formatCoin(costCoin)}</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+                    Trừ trực tiếp vào số dư ví Coin và nhận mã Key ngay lập tức.
+                </p>
+                ${coinActionHtml}
+            </div>
+
+            <div class="pay-method-card" style="margin-bottom: 0;">
+                <div class="pay-method-head">
+                    <h3>🏦 2. Mua nhanh bằng Bank (VietQR)</h3>
+                    <span class="plan-chip">${API.formatVnd(plan.price_vnd)}</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+                    <strong>Không cần nạp Coin!</strong> Tạo đơn VietQR đúng số tiền gói — chuyển khoản xong hệ thống tự động cấp Key mới vào Panel.
+                </p>
+                <button type="button" class="btn btn-outline btn-block" id="btnPayDirectBank">
+                    Tạo mã VietQR Mua Ngay (${API.formatVnd(plan.price_vnd)})
+                </button>
+            </div>
+        `;
+
+        const payCoinBtn = document.getElementById("btnPayWithCoin");
+        if (payCoinBtn) {
+            payCoinBtn.addEventListener("click", () => executeCoinPurchase(plan, payCoinBtn));
+        }
+        const switchBankBtn = document.getElementById("btnSwitchDirectBank");
+        if (switchBankBtn) {
+            switchBankBtn.addEventListener("click", () => executeDirectBankPurchase(plan, switchBankBtn));
+        }
+        const directBankBtn = document.getElementById("btnPayDirectBank");
+        if (directBankBtn) {
+            directBankBtn.addEventListener("click", () => executeDirectBankPurchase(plan, directBankBtn));
+        }
+
+        document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    async function executeCoinPurchase(plan, btn) {
+        btn.disabled = true;
+        const origText = btn.textContent;
+        btn.textContent = "Đang khởi tạo Key...";
+
+        const res = await API.request("/api/purchase/coin", {
+            method: "POST",
+            body: { plan_id: plan.id }
+        });
+
+        if (!res.ok || !res.data?.success) {
+            btn.disabled = false;
+            btn.textContent = origText;
+            if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
+                currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
+                renderNavbar();
+                openCheckoutModal(plan.id);
+            }
+            API.showToast(res.data?.message || "Thanh toán bằng Coin thất bại!", "error");
+            return;
+        }
+
+        currentUser.coin_balance = Number(res.data.coin_balance ?? 0);
+        renderNavbar();
+        API.showToast("Mua Key thành công!", "success");
+
+        const issuedKey = res.data.key?.license_key || "";
+        const body = document.getElementById("checkoutModalBody");
+        body.innerHTML = `
+            <div style="text-align:center; padding: 10px 4px;">
+                <div style="font-size:48px; margin-bottom:10px;">🎉</div>
+                <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Mua Key thành công!</h3>
+                <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
+                    Gói <strong>${API.escapeHtml(plan.name)}</strong> đã được thêm vào Panel Khách hàng của bạn.
+                </p>
+                <div class="key-secret-box" style="margin-bottom:16px;">
+                    <span class="key-code-text">${API.escapeHtml(issuedKey)}</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="copyPurchasedKeyBtn">Copy Key</button>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:16px;">
+                    Số dư ví còn lại: <strong style="color:var(--gold);">${API.formatCoin(currentUser.coin_balance)}</strong>
+                </p>
+                <div style="display:grid; gap:10px;">
+                    <button type="button" class="btn btn-primary btn-block" id="downloadAfterBuyBtn">
+                        ⬇️ Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
+                    </button>
+                    <a href="panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
+                </div>
+            </div>
+        `;
+        const cpBtn = document.getElementById("copyPurchasedKeyBtn");
+        if (cpBtn) cpBtn.addEventListener("click", () => API.copyToClipboard(issuedKey, "Mã Key"));
+        const dlBtn = document.getElementById("downloadAfterBuyBtn");
+        if (dlBtn) dlBtn.addEventListener("click", () => API.downloadPlugin(dlBtn));
+    }
+
+    async function executeDirectBankPurchase(plan, btn) {
+        btn.disabled = true;
+        const origText = btn.textContent;
+        btn.textContent = "Đang tạo mã VietQR...";
+
+        const res = await API.request("/api/orders/bank", {
+            method: "POST",
+            body: { order_type: "DIRECT_BUY", plan_id: plan.id }
+        });
+
+        btn.disabled = false;
+        btn.textContent = origText;
+
+        if (!res.ok || !res.data?.success || !res.data.order) {
+            API.showToast(res.data?.message || "Không thể tạo đơn VietQR!", "error");
+            return;
+        }
+
+        closeCheckoutModal();
+        API.QrModal.open(res.data.order, (_order, newBal) => {
+            if (currentUser && Number.isFinite(Number(newBal))) {
+                currentUser.coin_balance = Number(newBal);
+                renderNavbar();
+            }
+        });
+    }
+
+    // ==================== BIND EVENTS & INIT ====================
+
+    function bindStaticEvents() {
+        document.getElementById("authModalCloseBtn")?.addEventListener("click", closeAuthModal);
+        document.getElementById("authModal")?.addEventListener("click", (e) => {
+            if (e.target.id === "authModal") closeAuthModal();
+        });
+        document.getElementById("checkoutModalCloseBtn")?.addEventListener("click", closeCheckoutModal);
+        document.getElementById("checkoutModal")?.addEventListener("click", (e) => {
+            if (e.target.id === "checkoutModal") closeCheckoutModal();
+        });
+
+        document.querySelectorAll("[data-auth-tab]").forEach(btn => {
+            btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+        });
+
+        // Submit Đăng nhập
+        document.getElementById("modalLoginForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("modalLoginSubmit");
+            const identifier = document.getElementById("modalLoginId").value.trim();
+            const password = document.getElementById("modalLoginPass").value;
+            btn.disabled = true;
+            btn.textContent = "Đang đăng nhập...";
+
+            const res = await API.request("/api/auth/login", {
+                method: "POST",
+                body: { identifier, password }
+            });
+            btn.disabled = false;
+            btn.textContent = "Đăng nhập";
+
+            if (!res.ok || !res.data?.success) {
+                showAuthError(res.data?.message || "Sai tài khoản hoặc mật khẩu!");
+                return;
+            }
+            API.showToast("Đăng nhập thành công!", "success");
+            onAuthCompleted(res.data.user);
+        });
+
+        // Submit Đăng ký
+        document.getElementById("modalRegisterForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const username = document.getElementById("modalRegUser").value.trim();
+            const email = document.getElementById("modalRegEmail").value.trim();
+            const password = document.getElementById("modalRegPass").value;
+            const confirm_password = document.getElementById("modalRegConfirm").value;
+
+            if (password.length < 8) {
+                showAuthError("Mật khẩu phải có tối thiểu 8 ký tự!");
+                return;
+            }
+            if (password !== confirm_password) {
+                showAuthError("Mật khẩu xác nhận không khớp!");
+                return;
+            }
+
+            const btn = document.getElementById("modalRegSubmit");
+            btn.disabled = true;
+            btn.textContent = "Đang tạo tài khoản...";
+
+            const res = await API.request("/api/auth/register", {
+                method: "POST",
+                body: { username, email, password, confirm_password }
+            });
+            btn.disabled = false;
+            btn.textContent = "Tạo tài khoản & Tiếp tục";
+
+            if (!res.ok || !res.data?.success) {
+                showAuthError(res.data?.message || "Đăng ký thất bại!");
+                return;
+            }
+            API.showToast("Đăng ký tài khoản thành công!", "success");
+            onAuthCompleted(res.data.user);
+        });
+    }
+
+    async function init() {
+        renderModules();
+        renderPricing();
+        bindStaticEvents();
+
+        await API.loadPublicConfig();
+        if (CFG.PLUGIN && CFG.PLUGIN.version) {
+            const pill = document.getElementById("heroVersionPill");
+            if (pill) {
+                pill.textContent = `🔥 ${CFG.PLUGIN.name || "TovaCore"} v${CFG.PLUGIN.version} • ${CFG.PLUGIN.mc_version || "Paper & Folia 26.3"}`;
+            }
+        }
+        renderPricing();
+
+        currentUser = await API.getMe();
+        renderNavbar();
+
+        // Tự động mở lại đúng gói nếu quay về từ auth.html?buy=<planId>
+        const params = new URLSearchParams(window.location.search);
+        const buyPlan = params.get("buy");
+        if (buyPlan && getPlanById(buyPlan)) {
+            handleBuyClick(buyPlan);
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+})();

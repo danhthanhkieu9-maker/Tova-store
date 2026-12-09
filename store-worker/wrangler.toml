@@ -1,0 +1,42 @@
+name = "tovacore-store-api"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+# Cron Trigger tự động chạy mỗi 15 phút để đánh dấu đơn QR quá hạn và dọn rate-limit cũ
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Dùng CHUNG Cloudflare D1 `tovacore_license_db` với TovaCore License Server
+# Trước khi deploy, chạy: npx wrangler d1 execute tovacore_license_db --remote --file=./store_schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "tovacore_license_db"
+database_id = "YOUR_D1_DATABASE_ID"
+
+# Biến công khai (có thể điền hoặc ghi đè bằng Cloudflare Secret / Dashboard Variables)
+[vars]
+COIN_RATE_VND = "1"
+COOKIE_SAMESITE = "Lax"
+PLUGIN_VERSION = "1.2.4"
+PLUGIN_MC_VERSION = "Paper / Folia 26.3"
+PLUGIN_FILENAME = "TovaCore-v1.2.4.jar"
+# FRONTEND_ORIGIN = "https://tovacore.pages.dev"
+# GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com"
+# BANK_ID = "MB"
+# BANK_ACCOUNT_NO = "YOUR_ACCOUNT_NUMBER"
+# BANK_ACCOUNT_NAME = "NGUYEN VAN A"
+
+# (Tùy chọn - Khuyên dùng) Gắn Cloudflare R2 Bucket chứa tệp TovaCore-v1.2.4.jar để ẩn tuyệt đối link gốc:
+# [[r2_buckets]]
+# binding = "PLUGIN_BUCKET"
+# bucket_name = "tovacore-plugins"
+
+# BẮT BUỘC nạp các Cloudflare Secrets qua `npx wrangler secret put <TEN_BIEN>`:
+#   1. STORE_SESSION_SECRET  - Khóa ký cookie phiên HMAC-SHA256 (dài >= 32 ký tự ngẫu nhiên)
+#   2. BANK_WEBHOOK_SECRET   - API Key / Secure Token xác thực Webhook từ SePay hoặc Casso
+#   3. GOOGLE_CLIENT_ID      - Google OAuth 2.0 Web Client ID (nếu không đặt ở [vars])
+#   4. BANK_ID               - Mã ngân hàng VietQR (VD: MB, VCB, TCB, ACB, BIDV, TPB, VPB...)
+#   5. BANK_ACCOUNT_NO       - Số tài khoản ngân hàng nhận tiền
+#   6. BANK_ACCOUNT_NAME     - Tên chủ tài khoản không dấu viết hoa
+#   7. FRONTEND_ORIGIN       - Tên miền frontend (VD: https://tovacore.pages.dev)
+#   8. PLUGIN_DOWNLOAD_URL   - Link tải tệp .jar (Google Drive / GitHub Release / MediaFire...) nếu chưa dùng R2

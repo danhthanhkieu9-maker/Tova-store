@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TovaCore Store — Plugin All-in-One cho Paper &amp; Folia 26.3</title>
+    <meta name="description" content="Cửa hàng chính thức TovaCore v1.2.4 — Bộ 15 module tối ưu Paper/Folia 26.3, thanh toán Coin hoặc VietQR cấp Key tự động 24/7.">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <!-- NAVBAR -->
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/tovacore-logo.png" alt="TovaCore Logo" class="brand-logo-img">
+                </div>
+                <div>
+                    <span class="brand-name">TovaCore</span>
+                    <span class="brand-sub">OFFICIAL PLUGIN STORE</span>
+                </div>
+            </a>
+
+            <nav class="nav-links" aria-label="Điều hướng chính">
+                <a href="#modules">15 Module</a>
+                <a href="#pricing">Bảng Giá Key</a>
+                <a href="#payment-guide">Thanh Toán</a>
+                <a href="panel.html">Panel Khách Hàng</a>
+            </nav>
+
+            <div class="nav-actions" id="navActions">
+                <button type="button" class="btn btn-outline btn-sm" id="navLoginBtn">Đăng nhập</button>
+                <a href="auth.html?mode=register" class="btn btn-primary btn-sm">Đăng ký</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <main>
+        <section class="hero">
+            <div class="container hero-grid">
+                <div>
+                    <div class="hero-pill" id="heroVersionPill">🔥 TovaCore v1.2.4 • Paper &amp; Folia 26.3 Native</div>
+                    <h1>
+                        Lõi Plugin <span class="gradient-text">All-in-One</span><br>
+                        Cho Máy Chủ Minecraft Hiện Đại
+                    </h1>
+                    <p class="hero-desc">
+                        Hợp nhất <strong>15 module thiết yếu</strong> (AH, Order, Economy, Shop, CoinShop, TovaMenu, AntiLogs Discord, AntiDupe, Spawn, RTP, Maintenance, MOTD, SpearSwap, PearlCooldown, TovaJoin) trong một tệp JAR siêu nhẹ, tối ưu hiệu năng đa luồng cho server SMP hiện đại.
+                    </p>
+                    <div class="hero-cta">
+                        <a href="#pricing" class="btn btn-primary btn-lg">Mua Key Ngay</a>
+                        <a href="panel.html" class="btn btn-outline btn-lg">Quản Lý Key Của Tôi</a>
+                    </div>
+                    <div class="hero-badges">
+                        <div class="hero-badge-item">⚡ <span>Hỗ trợ gốc Paper &amp; Folia 26.3</span></div>
+                        <div class="hero-badge-item">🛡️ <span>Chống Dupe &amp; AntiLogs Discord</span></div>
+                        <div class="hero-badge-item">💳 <span>Mua bằng Coin hoặc Bank VietQR</span></div>
+                        <div class="hero-badge-item">🔑 <span>Cấp Key tự động 24/7 trong 5s</span></div>
+                    </div>
+                </div>
+
+                <div class="hero-visual">
+                    <div class="hero-logo-stage">
+                        <img src="assets/tovacore-logo.png" alt="Logo TovaCore v1.2.4" class="hero-logo-img">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 15 MODULES SHOWCASE -->
+        <section class="section" id="modules">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Kiến Trúc All-in-One</span>
+                    <h2 class="section-title">Trọn Bộ 15 Module Tích Hợp Trong TovaCore v1.2.4</h2>
+                    <p class="section-sub">
+                        Thiết kế đồng bộ từ kinh tế, giao dịch, GUI đến chống gian lận — giảm tối đa xung đột plugin và giữ vững 20 TPS trên Folia đa luồng.
+                    </p>
+                </div>
+
+                <div class="modules-grid" id="modulesGrid"></div>
+            </div>
+        </section>
+
+        <!-- PRICING SECTION -->
+        <section class="section" id="pricing">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Bảng Giá Gói Key</span>
+                    <h2 class="section-title">Chọn Gói Key Phù Hợp Với Server Của Bạn</h2>
+                    <p class="section-sub" id="pricingRateNote">
+                        Hỗ trợ thanh toán linh hoạt bằng <strong>Ví Coin</strong> (1 VNĐ = 1 Coin) hoặc <strong>Mua nhanh bằng chuyển khoản Bank VietQR</strong> không cần nạp trước.
+                    </p>
+                </div>
+
+                <div class="pricing-grid" id="pricingGrid"></div>
+            </div>
+        </section>
+
+        <!-- PAYMENT HIGHLIGHTS -->
+        <section class="section" id="payment-guide">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Thanh Toán Tự Động 24/7</span>
+                    <h2 class="section-title">2 Phương Thức Mua &amp; Gia Hạn Siêu Tốc</h2>
+                    <p class="section-sub">
+                        Mọi giao dịch đều được đối soát tự động qua ngân hàng và cấp mã Key ngay lập tức vào Panel Khách hàng riêng biệt.
+                    </p>
+                </div>
+
+                <div class="pricing-grid">
+                    <div class="module-card" style="padding: 24px;">
+                        <div class="module-icon">🪙</div>
+                        <h3>1. Thanh Toán Bằng Ví Coin</h3>
+                        <p style="font-size: 13.5px; margin-top: 6px;">
+                            Nạp Coin 1 lần bằng VietQR (tỷ lệ minh bạch 1 VNĐ = 1 Coin) để mua nhiều Key hoặc gia hạn tức thì chỉ với 1 lần nhấn, không cần quét QR lặp lại.
+                        </p>
+                    </div>
+                    <div class="module-card" style="padding: 24px;">
+                        <div class="module-icon">🏦</div>
+                        <h3>2. Mua Nhanh Bằng Bank (VietQR)</h3>
+                        <p style="font-size: 13.5px; margin-top: 6px;">
+                            Không cần nạp Coin trước! Chọn gói Key → quét mã VietQR đúng số tiền gói → hệ thống tự động xác nhận và cấp Key mới ngay trong Panel.
+                        </p>
+                    </div>
+                    <div class="module-card" style="padding: 24px;">
+                        <div class="module-icon">🔐</div>
+                        <h3>3. Panel Khách Hàng Riêng Biệt</h3>
+                        <p style="font-size: 13.5px; margin-top: 6px;">
+                            Quản lý tập trung toàn bộ mã Key thuộc tài khoản của bạn: xem/ẩn mã, sao chép nhanh, theo dõi ngày hết hạn và gia hạn chủ động mọi lúc.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>© 2026 <strong>TovaCore Store</strong> — Cửa hàng Plugin Minecraft TovaCore v1.2.4.</p>
+            <p style="margin-top: 6px;">Paper &amp; Folia 26.3 • 15 Module All-in-One • Hỗ trợ thanh toán tự động VietQR.</p>
+        </div>
+    </footer>
+
+    <!-- AUTH MODAL (Mở khi bấm Mua ngay lúc chưa đăng nhập) -->
+    <div class="modal-overlay" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="authModalTitle">Đăng nhập để tiếp tục</h2>
+                <button type="button" class="modal-close" id="authModalCloseBtn" aria-label="Đóng">×</button>
+            </div>
+
+            <div class="alert-box alert-warn" id="authPendingBanner" style="display: none;"></div>
+            <div class="alert-box alert-error" id="authModalError" style="display: none;"></div>
+
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab-btn active" data-auth-tab="login">Đăng nhập</button>
+                <button type="button" class="auth-tab-btn" data-auth-tab="register">Đăng ký</button>
+            </div>
+
+            <!-- Form Đăng nhập -->
+            <form id="modalLoginForm">
+                <div class="form-group">
+                    <label for="modalLoginId">Email hoặc Tên người dùng</label>
+                    <input type="text" id="modalLoginId" class="form-input" placeholder="nhap@email.com hoặc username" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="modalLoginPass">Mật khẩu</label>
+                    <input type="password" id="modalLoginPass" class="form-input" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="modalLoginSubmit">Đăng nhập</button>
+            </form>
+
+            <!-- Form Đăng ký -->
+            <form id="modalRegisterForm" style="display: none;">
+                <div class="form-group">
+                    <label for="modalRegUser">Tên người dùng</label>
+                    <input type="text" id="modalRegUser" class="form-input" placeholder="vd: tova_owner (3-24 ký tự)" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="modalRegEmail">Email</label>
+                    <input type="email" id="modalRegEmail" class="form-input" placeholder="ban@example.com" autocomplete="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="modalRegPass">Mật khẩu (tối thiểu 8 ký tự)</label>
+                    <input type="password" id="modalRegPass" class="form-input" placeholder="Ít nhất 8 ký tự" minlength="8" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="modalRegConfirm">Xác nhận mật khẩu</label>
+                    <input type="password" id="modalRegConfirm" class="form-input" placeholder="Nhập lại mật khẩu" minlength="8" autocomplete="new-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="modalRegSubmit">Tạo tài khoản &amp; Tiếp tục</button>
+            </form>
+
+            <div class="divider">hoặc đăng nhập nhanh</div>
+            <div class="google-btn-slot" id="modalGoogleBtn"></div>
+        </div>
+    </div>
+
+    <!-- PAYMENT METHOD MODAL (Chọn thanh toán bằng Coin hoặc Mua nhanh Bank VietQR) -->
+    <div class="modal-overlay" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutModalTitle">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="checkoutModalTitle">Chọn phương thức thanh toán</h2>
+                <button type="button" class="modal-close" id="checkoutModalCloseBtn" aria-label="Đóng">×</button>
+            </div>
+            <div id="checkoutModalBody"></div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/store.js"></script>
+</body>
+</html>

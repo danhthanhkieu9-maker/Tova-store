@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập &amp; Đăng ký — TovaCore Store</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="auth-page">
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/tovacore-logo.png" alt="TovaCore Logo" class="brand-logo-img">
+                </div>
+                <div>
+                    <span class="brand-name">TovaCore</span>
+                    <span class="brand-sub">OFFICIAL PLUGIN STORE</span>
+                </div>
+            </a>
+            <div class="nav-actions">
+                <a href="index.html" class="btn btn-outline btn-sm">← Quay lại Cửa hàng</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="auth-main">
+        <section class="auth-card">
+            <div style="text-align: center;">
+                <div class="auth-logo-wrap">
+                    <img src="assets/tovacore-logo.png" alt="TovaCore Logo">
+                </div>
+                <h1 id="authHeading" style="font-size: 23px; font-weight: 800; margin-bottom: 4px;">Chào mừng trở lại</h1>
+                <p id="authSubHeading" style="font-size: 13.5px; color: var(--text-muted);">
+                    Đăng nhập để mua gói và quản lý Key TovaCore của bạn.
+                </p>
+            </div>
+
+            <div class="alert-box alert-warn" id="authRedirectNote" style="display: none; margin-top: 16px;"></div>
+            <div class="alert-box alert-error" id="authErrorBox" style="display: none; margin-top: 14px;"></div>
+
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab-btn active" data-tab="login">Đăng nhập</button>
+                <button type="button" class="auth-tab-btn" data-tab="register">Đăng ký</button>
+            </div>
+
+            <!-- Đăng nhập -->
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginIdentifier">Email hoặc Tên người dùng</label>
+                    <input type="text" id="loginIdentifier" class="form-input" placeholder="nhap@email.com hoặc username" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Mật khẩu</label>
+                    <input type="password" id="loginPassword" class="form-input" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginSubmitBtn">Đăng nhập</button>
+            </form>
+
+            <!-- Đăng ký -->
+            <form id="registerForm" style="display: none;">
+                <div class="form-group">
+                    <label for="regUsername">Tên người dùng</label>
+                    <input type="text" id="regUsername" class="form-input" placeholder="vd: server_owner (3-24 ký tự)" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Email</label>
+                    <input type="email" id="regEmail" class="form-input" placeholder="ban@example.com" autocomplete="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Mật khẩu (tối thiểu 8 ký tự)</label>
+                    <input type="password" id="regPassword" class="form-input" placeholder="Ít nhất 8 ký tự" minlength="8" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="regConfirm">Xác nhận mật khẩu</label>
+                    <input type="password" id="regConfirm" class="form-input" placeholder="Nhập lại mật khẩu" minlength="8" autocomplete="new-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="regSubmitBtn">Tạo tài khoản</button>
+            </form>
+
+            <div class="divider">hoặc tiếp tục bằng Google</div>
+            <div class="google-btn-slot" id="googleAuthContainer"></div>
+        </section>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Khách Hàng — TovaCore Store</title>
+    <meta name="description" content="Quản lý mã Key TovaCore, nạp Coin VietQR và theo dõi lịch sử giao dịch cá nhân.">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- NAVBAR -->
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/tovacore-logo.png" alt="TovaCore Logo" class="brand-logo-img">
+                </div>
+                <div>
+                    <span class="brand-name">TovaCore</span>
+                    <span class="brand-sub">PANEL KHÁCH HÀNG</span>
+                </div>
+            </a>
+
+            <div class="nav-actions">
+                <a href="index.html#pricing" class="btn btn-outline btn-sm">+ Mua thêm Key</a>
+                <button type="button" class="btn btn-ghost btn-sm" id="panelLogoutBtn">Đăng xuất</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="container" style="padding-top: 28px; padding-bottom: 48px;">
+        <!-- Đang tải phiên -->
+        <div id="panelLoading" class="empty-state">
+            <h3>Đang tải dữ liệu tài khoản...</h3>
+            <p>Vui lòng chờ trong giây lát.</p>
+        </div>
+
+        <!-- Nội dung Panel Khách Hàng -->
+        <div id="panelContent" style="display: none;">
+            <!-- Header Thông tin cá nhân + Ví Coin -->
+            <section class="panel-header-card">
+                <div class="panel-user-info">
+                    <h1>Xin chào, <span class="gradient-text" id="userDisplayName">—</span></h1>
+                    <p id="userDisplayEmail">—</p>
+                </div>
+
+                <div class="wallet-box">
+                    <div>
+                        <div class="wallet-label">Số dư Ví Coin</div>
+                        <div class="wallet-amount mono" id="walletBalanceText">0 Coin</div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" id="quickTopupBtn">+ Nạp Coin</button>
+                </div>
+            </section>
+
+            <!-- Điều hướng Tab -->
+            <div class="panel-tabs" role="tablist">
+                <button type="button" class="tab-btn active" data-panel-tab="keys" role="tab">
+                    🔑 Key của tôi (<span id="keyCountBadge">0</span>)
+                </button>
+                <button type="button" class="tab-btn" data-panel-tab="topup" role="tab">
+                    🪙 Nạp Coin (VietQR)
+                </button>
+                <button type="button" class="tab-btn" data-panel-tab="history" role="tab">
+                    🧾 Lịch sử giao dịch
+                </button>
+            </div>
+
+            <!-- TAB 1: TẢI PLUGIN & DANH SÁCH KEY CỦA KHÁCH HÀNG -->
+            <section class="tab-panel active" id="tab-keys">
+                <div id="pluginDownloadCard"></div>
+                <div id="keysContainer"></div>
+            </section>
+
+            <!-- TAB 2: NẠP COIN QUA VIETQR -->
+            <section class="tab-panel" id="tab-topup">
+                <div class="topup-card">
+                    <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 6px;">Nạp Coin Tự Động Qua Ngân Hàng</h2>
+                    <p style="font-size: 13.5px; color: var(--text-muted);" id="topupRateDesc">
+                        Tỷ lệ quy đổi: <strong>1 VNĐ = 1 Coin</strong>. Chuyển khoản đúng mã VietQR — Coin tự động cộng vào ví sau 5–15 giây.
+                    </p>
+
+                    <div class="preset-grid" id="topupPresetsGrid"></div>
+
+                    <form id="topupForm" style="margin-top: 16px;">
+                        <div class="form-group">
+                            <label for="topupAmountInput">Hoặc nhập số tiền muốn nạp (VNĐ, tối thiểu 10.000đ)</label>
+                            <input type="number" id="topupAmountInput" class="form-input mono" min="10000" max="50000000" step="1000" value="100000" required>
+                        </div>
+
+                        <div class="bank-row" style="margin-bottom: 16px;">
+                            <span class="bank-row-label">Số Coin sẽ nhận được</span>
+                            <span class="bank-row-val mono" style="color: var(--gold);" id="topupCoinPreview">100.000 Coin</span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block btn-lg" id="createTopupQrBtn">
+                            Tạo mã VietQR Nạp Coin
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 3: LỊCH SỬ GIAO DỊCH CÁ NHÂN -->
+            <section class="tab-panel" id="tab-history">
+                <div style="display: grid; gap: 28px;">
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 12px;">Đơn thanh toán Ngân hàng gần đây</h2>
+                        <div id="ordersHistoryContainer"></div>
+                    </div>
+
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 12px;">Biến động Ví Coin &amp; Giao dịch Key</h2>
+                        <div id="coinLogsContainer"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>© 2026 <strong>TovaCore Store</strong> — Khu vực quản lý Key dành riêng cho Khách hàng.</p>
+        </div>
+    </footer>
+
+    <!-- MODAL GIA HẠN KEY (Hỗ trợ Coin & Gia hạn nhanh Bank VietQR) -->
+    <div class="modal-overlay" id="renewModal" role="dialog" aria-modal="true" aria-labelledby="renewModalTitle">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="renewModalTitle">Gia hạn Key TovaCore</h2>
+                <button type="button" class="modal-close" id="renewModalCloseBtn" aria-label="Đóng">×</button>
+            </div>
+            <div id="renewModalBody"></div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/panel.js"></script>
+</body>
+</html>
