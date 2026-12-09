@@ -115,10 +115,13 @@
             <button type="button" class="btn btn-ghost btn-sm" id="navLogoutBtn">Đăng xuất</button>
         `;
         document.getElementById("navLogoutBtn").addEventListener("click", async () => {
-            await API.request("/api/auth/logout", { method: "POST" });
-            API.setStoredToken("");
-            currentUser = null;
-            window.location.href = "./index.html";
+            try {
+                await API.request("/auth/logout", { method: "POST" });
+                API.clearSession();
+                currentUser = null;
+            } finally {
+                window.location.href = "./index.html";
+            }
         });
     }
 
@@ -162,10 +165,6 @@
 
         switchAuthTab(mode);
         modal.classList.add("open");
-
-        API.initGoogleButton(document.getElementById("modalGoogleBtn"), (user) => {
-            onAuthCompleted(user);
-        });
     }
 
     function closeAuthModal() {
@@ -299,86 +298,99 @@
     }
 
     async function executeCoinPurchase(plan, btn) {
-        btn.disabled = true;
         const origText = btn.textContent;
+        btn.disabled = true;
         btn.textContent = "Đang khởi tạo Key...";
 
-        const res = await API.request("/api/purchase/coin", {
-            method: "POST",
-            body: { plan_id: plan.id }
-        });
+        try {
+            const res = await API.request("/purchase/coin", {
+                method: "POST",
+                body: { plan_id: plan.id }
+            });
 
-        if (!res.ok || !res.data?.success) {
-            btn.disabled = false;
-            btn.textContent = origText;
-            if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
-                currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
-                renderNavbar();
-                openCheckoutModal(plan.id);
+            if (!res.ok || !res.data?.success) {
+                if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
+                    currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
+                    renderNavbar();
+                    openCheckoutModal(plan.id);
+                }
+                API.showToast(res.data?.message || "Thanh toán bằng Coin thất bại!", "error");
+                return;
             }
-            API.showToast(res.data?.message || "Thanh toán bằng Coin thất bại!", "error");
-            return;
+
+            currentUser.coin_balance = Number(res.data.coin_balance ?? 0);
+            renderNavbar();
+            API.showToast("Mua Key thành công!", "success");
+
+            const issuedKey = res.data.key?.license_key || "";
+            const body = document.getElementById("checkoutModalBody");
+            body.innerHTML = `
+                <div style="text-align:center; padding: 10px 4px;">
+                    <div style="font-size:48px; margin-bottom:10px;">🎉</div>
+                    <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Mua Key thành công!</h3>
+                    <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
+                        Gói <strong>${API.escapeHtml(plan.name)}</strong> đã được thêm vào Panel Khách hàng của bạn.
+                    </p>
+                    <div class="key-secret-box" style="margin-bottom:16px;">
+                        <span class="key-code-text">${API.escapeHtml(issuedKey)}</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="copyPurchasedKeyBtn">Copy Key</button>
+                    </div>
+                    <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:16px;">
+                        Số dư ví còn lại: <strong style="color:var(--gold);">${API.formatCoin(currentUser.coin_balance)}</strong>
+                    </p>
+                    <div style="display:grid; gap:10px;">
+                        <button type="button" class="btn btn-primary btn-block" id="downloadAfterBuyBtn">
+                            ⬇️ Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
+                        </button>
+                        <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
+                    </div>
+                </div>
+            `;
+            const cpBtn = document.getElementById("copyPurchasedKeyBtn");
+            if (cpBtn) cpBtn.addEventListener("click", () => API.copyToClipboard(issuedKey, "Mã Key"));
+            const dlBtn = document.getElementById("downloadAfterBuyBtn");
+            if (dlBtn) dlBtn.addEventListener("click", () => API.downloadPlugin(dlBtn));
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi mua Key bằng Coin!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
         }
-
-        currentUser.coin_balance = Number(res.data.coin_balance ?? 0);
-        renderNavbar();
-        API.showToast("Mua Key thành công!", "success");
-
-        const issuedKey = res.data.key?.license_key || "";
-        const body = document.getElementById("checkoutModalBody");
-        body.innerHTML = `
-            <div style="text-align:center; padding: 10px 4px;">
-                <div style="font-size:48px; margin-bottom:10px;">🎉</div>
-                <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Mua Key thành công!</h3>
-                <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
-                    Gói <strong>${API.escapeHtml(plan.name)}</strong> đã được thêm vào Panel Khách hàng của bạn.
-                </p>
-                <div class="key-secret-box" style="margin-bottom:16px;">
-                    <span class="key-code-text">${API.escapeHtml(issuedKey)}</span>
-                    <button type="button" class="btn btn-primary btn-sm" id="copyPurchasedKeyBtn">Copy Key</button>
-                </div>
-                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:16px;">
-                    Số dư ví còn lại: <strong style="color:var(--gold);">${API.formatCoin(currentUser.coin_balance)}</strong>
-                </p>
-                <div style="display:grid; gap:10px;">
-                    <button type="button" class="btn btn-primary btn-block" id="downloadAfterBuyBtn">
-                        ⬇️ Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
-                    </button>
-                    <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
-                </div>
-            </div>
-        `;
-        const cpBtn = document.getElementById("copyPurchasedKeyBtn");
-        if (cpBtn) cpBtn.addEventListener("click", () => API.copyToClipboard(issuedKey, "Mã Key"));
-        const dlBtn = document.getElementById("downloadAfterBuyBtn");
-        if (dlBtn) dlBtn.addEventListener("click", () => API.downloadPlugin(dlBtn));
     }
 
     async function executeDirectBankPurchase(plan, btn) {
-        btn.disabled = true;
         const origText = btn.textContent;
+        btn.disabled = true;
         btn.textContent = "Đang tạo mã VietQR...";
 
-        const res = await API.request("/api/orders/bank", {
-            method: "POST",
-            body: { order_type: "DIRECT_BUY", plan_id: plan.id }
-        });
+        try {
+            const res = await API.request("/orders/bank", {
+                method: "POST",
+                body: { order_type: "DIRECT_BUY", plan_id: plan.id }
+            });
 
-        btn.disabled = false;
-        btn.textContent = origText;
-
-        if (!res.ok || !res.data?.success || !res.data.order) {
-            API.showToast(res.data?.message || "Không thể tạo đơn VietQR!", "error");
-            return;
-        }
-
-        closeCheckoutModal();
-        API.QrModal.open(res.data.order, (_order, newBal) => {
-            if (currentUser && Number.isFinite(Number(newBal))) {
-                currentUser.coin_balance = Number(newBal);
-                renderNavbar();
+            if (!res.ok || !res.data?.success || !res.data.order) {
+                API.showToast(res.data?.message || "Không thể tạo đơn VietQR!", "error");
+                return;
             }
-        });
+
+            closeCheckoutModal();
+            API.QrModal.open(res.data.order, (_order, newBal) => {
+                if (currentUser && Number.isFinite(Number(newBal))) {
+                    currentUser.coin_balance = Number(newBal);
+                    renderNavbar();
+                }
+            });
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi tạo đơn VietQR!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
     }
 
     // ==================== BIND EVENTS & INIT ====================
@@ -403,22 +415,27 @@
             const btn = document.getElementById("modalLoginSubmit");
             const identifier = document.getElementById("modalLoginId").value.trim();
             const password = document.getElementById("modalLoginPass").value;
+            const origText = btn.textContent;
             btn.disabled = true;
             btn.textContent = "Đang đăng nhập...";
 
-            const res = await API.request("/api/auth/login", {
-                method: "POST",
-                body: { identifier, password }
-            });
-            btn.disabled = false;
-            btn.textContent = "Đăng nhập";
-
-            if (!res.ok || !res.data?.success) {
-                showAuthError(res.data?.message || "Sai tài khoản hoặc mật khẩu!");
-                return;
+            try {
+                const res = await API.request("/auth/login", {
+                    method: "POST",
+                    body: { identifier, password }
+                });
+                if (!res.ok || !res.data?.success) {
+                    showAuthError(res.data?.message || "Sai tài khoản hoặc mật khẩu!");
+                    return;
+                }
+                API.showToast("Đăng nhập thành công!", "success");
+                onAuthCompleted(res.data.user);
+            } catch (_) {
+                showAuthError("Có lỗi xảy ra khi đăng nhập!");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
             }
-            API.showToast("Đăng nhập thành công!", "success");
-            onAuthCompleted(res.data.user);
         });
 
         // Submit Đăng ký
@@ -439,22 +456,27 @@
             }
 
             const btn = document.getElementById("modalRegSubmit");
+            const origText = btn.textContent;
             btn.disabled = true;
             btn.textContent = "Đang tạo tài khoản...";
 
-            const res = await API.request("/api/auth/register", {
-                method: "POST",
-                body: { username, email, password, confirm_password }
-            });
-            btn.disabled = false;
-            btn.textContent = "Tạo tài khoản & Tiếp tục";
-
-            if (!res.ok || !res.data?.success) {
-                showAuthError(res.data?.message || "Đăng ký thất bại!");
-                return;
+            try {
+                const res = await API.request("/auth/register", {
+                    method: "POST",
+                    body: { username, email, password, confirm_password }
+                });
+                if (!res.ok || !res.data?.success) {
+                    showAuthError(res.data?.message || "Đăng ký thất bại!");
+                    return;
+                }
+                API.showToast("Đăng ký tài khoản thành công!", "success");
+                onAuthCompleted(res.data.user);
+            } catch (_) {
+                showAuthError("Có lỗi xảy ra khi đăng ký tài khoản!");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
             }
-            API.showToast("Đăng ký tài khoản thành công!", "success");
-            onAuthCompleted(res.data.user);
         });
     }
 

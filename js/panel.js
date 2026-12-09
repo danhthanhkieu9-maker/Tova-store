@@ -33,14 +33,7 @@
     }
 
     function buildClientQrUrl(amountVnd, orderCode) {
-        const bank = publicConfig?.bank || {};
-        if (!bank.bank_id || !bank.account_no) return null;
-        const q = new URLSearchParams({
-            amount: String(amountVnd),
-            addInfo: orderCode
-        });
-        if (bank.account_name) q.set("accountName", bank.account_name);
-        return `https://img.vietqr.io/image/${encodeURIComponent(bank.bank_id)}-${encodeURIComponent(bank.account_no)}-compact2.png?${q.toString()}`;
+        return API.buildVietQrUrl(amountVnd, orderCode);
     }
 
     function updateWalletDisplay() {
@@ -375,65 +368,77 @@
     }
 
     async function executeCoinRenew(licenseKey, plan, btn) {
-        btn.disabled = true;
         const orig = btn.textContent;
+        btn.disabled = true;
         btn.textContent = "Đang gia hạn...";
 
-        const res = await API.request("/api/renew/coin", {
-            method: "POST",
-            body: { license_key: licenseKey, plan_id: plan.id }
-        });
+        try {
+            const res = await API.request("/renew/coin", {
+                method: "POST",
+                body: { license_key: licenseKey, plan_id: plan.id }
+            });
 
-        btn.disabled = false;
-        btn.textContent = orig;
-
-        if (!res.ok || !res.data?.success) {
-            if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
-                currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
-                updateWalletDisplay();
-                renderRenewModalContent();
+            if (!res.ok || !res.data?.success) {
+                if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
+                    currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
+                    updateWalletDisplay();
+                    renderRenewModalContent();
+                }
+                API.showToast(res.data?.message || "Gia hạn bằng Coin thất bại!", "error");
+                return;
             }
-            API.showToast(res.data?.message || "Gia hạn bằng Coin thất bại!", "error");
-            return;
-        }
 
-        currentUser.coin_balance = Number(res.data.coin_balance ?? currentUser.coin_balance);
-        updateWalletDisplay();
-        closeRenewModal();
-        API.showToast(res.data.message || `Gia hạn ${plan.name} thành công!`, "success");
-        await refreshPanelData();
+            currentUser.coin_balance = Number(res.data.coin_balance ?? currentUser.coin_balance);
+            updateWalletDisplay();
+            closeRenewModal();
+            API.showToast(res.data.message || `Gia hạn ${plan.name} thành công!`, "success");
+            await refreshPanelData();
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi gia hạn bằng Coin!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
     }
 
     async function executeDirectBankRenew(licenseKey, plan, btn) {
-        btn.disabled = true;
         const orig = btn.textContent;
+        btn.disabled = true;
         btn.textContent = "Đang tạo mã VietQR...";
 
-        const res = await API.request("/api/orders/bank", {
-            method: "POST",
-            body: {
-                order_type: "DIRECT_RENEW",
-                plan_id: plan.id,
-                license_key: licenseKey
+        try {
+            const res = await API.request("/orders/bank", {
+                method: "POST",
+                body: {
+                    order_type: "DIRECT_RENEW",
+                    plan_id: plan.id,
+                    license_key: licenseKey
+                }
+            });
+
+            if (!res.ok || !res.data?.success || !res.data.order) {
+                API.showToast(res.data?.message || "Không thể tạo đơn VietQR gia hạn!", "error");
+                return;
             }
-        });
 
-        btn.disabled = false;
-        btn.textContent = orig;
-
-        if (!res.ok || !res.data?.success || !res.data.order) {
-            API.showToast(res.data?.message || "Không thể tạo đơn VietQR gia hạn!", "error");
-            return;
+            closeRenewModal();
+            API.QrModal.open(res.data.order, async (_order, newBal) => {
+                if (currentUser && Number.isFinite(Number(newBal))) {
+                    currentUser.coin_balance = Number(newBal);
+                    updateWalletDisplay();
+                }
+                await refreshPanelData();
+            });
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi tạo đơn VietQR gia hạn!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
         }
-
-        closeRenewModal();
-        API.QrModal.open(res.data.order, async (_order, newBal) => {
-            if (currentUser && Number.isFinite(Number(newBal))) {
-                currentUser.coin_balance = Number(newBal);
-                updateWalletDisplay();
-            }
-            await refreshPanelData();
-        });
     }
 
     // ==================== TAB 2: NẠP COIN VIETQR ====================
@@ -463,7 +468,7 @@
         const desc = document.getElementById("topupRateDesc");
         const rate = Number(CFG.COIN_RATE_VND || 1);
         if (desc) {
-            desc.innerHTML = `Tỷ lệ quy đổi: <strong>1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ</strong>. Chuyển khoản đúng nội dung VietQR — Coin tự động cộng vào ví sau 5–15 giây.`;
+            desc.innerHTML = `Tỷ lệ quy đổi: <strong>1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ</strong>. Quét mã VietQR đúng nội dung rồi bấm Xác nhận &amp; Gửi mã đơn cho Admin duyệt.`;
         }
         if (!grid) return;
         const presets = CFG.TOPUP_PRESETS || [50000, 100000, 200000, 500000];
@@ -493,6 +498,9 @@
         const st = order.status;
         if (st === "PAID") {
             return `<span class="plan-chip" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.4); color:#6EE7B7;">Đã thanh toán</span>`;
+        }
+        if (st === "SUBMITTED") {
+            return `<span class="plan-chip" style="background:rgba(255,208,0,0.14); border-color:rgba(255,208,0,0.42); color:#FDE68A;">Chờ Admin duyệt</span>`;
         }
         const stillOpen = st === "PENDING" && Date.parse(order.expires_at) > Date.now();
         if (stillOpen) {
@@ -592,8 +600,8 @@
     async function refreshPanelData() {
         const [me, keysRes, histRes] = await Promise.all([
             API.getMe(),
-            API.request("/api/me/keys"),
-            API.request("/api/me/history")
+            API.request("/me/keys"),
+            API.request("/me/history")
         ]);
 
         if (me) {
@@ -621,9 +629,12 @@
         });
 
         document.getElementById("panelLogoutBtn")?.addEventListener("click", async () => {
-            await API.request("/api/auth/logout", { method: "POST" });
-            API.setStoredToken("");
-            window.location.href = "./index.html";
+            try {
+                await API.request("/auth/logout", { method: "POST" });
+                API.clearSession();
+            } finally {
+                window.location.href = "./index.html";
+            }
         });
 
         document.getElementById("renewModalCloseBtn")?.addEventListener("click", closeRenewModal);
@@ -644,30 +655,35 @@
                 return;
             }
 
+            const origText = btn.textContent;
             btn.disabled = true;
             btn.textContent = "Đang tạo mã VietQR...";
 
-            const res = await API.request("/api/orders/bank", {
-                method: "POST",
-                body: { order_type: "TOPUP_COIN", amount_vnd: amountVnd }
-            });
+            try {
+                const res = await API.request("/orders/bank", {
+                    method: "POST",
+                    body: { order_type: "TOPUP_COIN", amount_vnd: amountVnd }
+                });
 
-            btn.disabled = false;
-            btn.textContent = "Tạo mã VietQR Nạp Coin";
-
-            if (!res.ok || !res.data?.success || !res.data.order) {
-                API.showToast(res.data?.message || "Không thể tạo đơn nạp Coin!", "error");
-                return;
-            }
-
-            await refreshPanelData();
-            API.QrModal.open(res.data.order, async (_order, newBal) => {
-                if (currentUser && Number.isFinite(Number(newBal))) {
-                    currentUser.coin_balance = Number(newBal);
-                    updateWalletDisplay();
+                if (!res.ok || !res.data?.success || !res.data.order) {
+                    API.showToast(res.data?.message || "Không thể tạo đơn nạp Coin!", "error");
+                    return;
                 }
+
                 await refreshPanelData();
-            });
+                API.QrModal.open(res.data.order, async (_order, newBal) => {
+                    if (currentUser && Number.isFinite(Number(newBal))) {
+                        currentUser.coin_balance = Number(newBal);
+                        updateWalletDisplay();
+                    }
+                    await refreshPanelData();
+                });
+            } catch (_) {
+                API.showToast("Có lỗi xảy ra khi tạo đơn nạp Coin!", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
         });
     }
 
@@ -676,7 +692,7 @@
         currentUser = await API.getMe();
 
         if (!currentUser) {
-            API.setStoredToken("");
+            API.clearSession();
             window.location.href = "./index.html";
             return;
         }

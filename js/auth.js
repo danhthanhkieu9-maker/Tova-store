@@ -80,11 +80,6 @@
             return;
         }
 
-        // Khởi tạo nút Google Identity Services
-        API.initGoogleButton(document.getElementById("googleAuthContainer"), () => {
-            redirectAfterAuth();
-        });
-
         // Form Đăng nhập thường
         document.getElementById("loginForm").addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -92,24 +87,28 @@
             const btn = document.getElementById("loginSubmitBtn");
             const identifier = document.getElementById("loginIdentifier").value.trim();
             const password = document.getElementById("loginPassword").value;
+            const origText = btn.textContent;
 
             btn.disabled = true;
             btn.textContent = "Đang xác thực...";
 
-            const res = await API.request("/api/auth/login", {
-                method: "POST",
-                body: { identifier, password }
-            });
-
-            btn.disabled = false;
-            btn.textContent = "Đăng nhập";
-
-            if (!res.ok || !res.data?.success) {
-                showError(res.data?.message || "Sai tài khoản hoặc mật khẩu!");
-                return;
+            try {
+                const res = await API.request("/auth/login", {
+                    method: "POST",
+                    body: { identifier, password }
+                });
+                if (!res.ok || !res.data?.success) {
+                    showError(res.data?.message || "Sai tài khoản hoặc mật khẩu!");
+                    return;
+                }
+                API.showToast("Đăng nhập thành công!", "success");
+                setTimeout(redirectAfterAuth, 250);
+            } catch (_) {
+                showError("Có lỗi xảy ra khi đăng nhập!");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
             }
-            API.showToast("Đăng nhập thành công!", "success");
-            setTimeout(redirectAfterAuth, 350);
         });
 
         // Form Đăng ký tài khoản
@@ -131,23 +130,27 @@
             }
 
             const btn = document.getElementById("regSubmitBtn");
+            const origText = btn.textContent;
             btn.disabled = true;
             btn.textContent = "Đang khởi tạo tài khoản...";
 
-            const res = await API.request("/api/auth/register", {
-                method: "POST",
-                body: { username, email, password, confirm_password }
-            });
-
-            btn.disabled = false;
-            btn.textContent = "Tạo tài khoản";
-
-            if (!res.ok || !res.data?.success) {
-                showError(res.data?.message || "Đăng ký tài khoản thất bại!");
-                return;
+            try {
+                const res = await API.request("/auth/register", {
+                    method: "POST",
+                    body: { username, email, password, confirm_password }
+                });
+                if (!res.ok || !res.data?.success) {
+                    showError(res.data?.message || "Đăng ký tài khoản thất bại!");
+                    return;
+                }
+                API.showToast("Tạo tài khoản thành công!", "success");
+                setTimeout(redirectAfterAuth, 250);
+            } catch (_) {
+                showError("Có lỗi xảy ra khi tạo tài khoản!");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
             }
-            API.showToast("Tạo tài khoản thành công!", "success");
-            setTimeout(redirectAfterAuth, 350);
         });
     }
 
