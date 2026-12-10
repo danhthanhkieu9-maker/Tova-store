@@ -1,8 +1,9 @@
 /**
- * TovaCore Store — Lớp giao tiếp API đồng bộ Cloudflare D1 & Admin Panel (Tova-admin)
- * - Dùng Authorization: Bearer <token> (HMAC-SHA256 24h) + Cookie dự phòng -> chạy mượt mọi trình duyệt di động
- * - Bọc timeout + try/catch đầy đủ để nút bấm không bao giờ bị treo
- * - Modal VietQR hỗ trợ vừa tự động polling 4.5s khi Admin duyệt đơn trên Tova-admin, vừa copy gửi Discord/Zalo
+ * TovaCore Store — Lớp giao tiếp API đồng bộ Cloudflare D1 & Admin Panel
+ * - Xác thực xuyên tên miền qua Authorization: Bearer <session_token> (localStorage)
+ * - Bọc toàn bộ fetch() trong try/catch/finally + AbortController timeout 12 giây
+ * - Đọc phản hồi bằng res.text() rồi JSON.parse() an toàn (không crash khi server trả HTML)
+ * - Tích hợp Google Identity Services (GIS) & Modal VietQR tự động polling
  */
 (function () {
     const CFG = window.TOVACORE_CONFIG;
@@ -11,7 +12,7 @@
     let cachedUser = null;
 
     function apiBase() {
-        return String(CFG.API_BASE_URL || "").replace(/\/+$/, "");
+        return String(CFG.API_BASE_URL || "").trim().replace(/\/+$/, "");
     }
 
     function normalizeApiPath(path) {
@@ -140,7 +141,7 @@
                 el.style.opacity = "0";
                 el.style.transition = "opacity 0.25s";
                 setTimeout(() => el.remove(), 260);
-            }, 3600);
+            }, 3800);
         } catch (_) {}
     }
 
@@ -172,12 +173,13 @@
 
     async function request(rawPath, options = {}) {
         const path = normalizeApiPath(rawPath);
+        const timeoutMs = Number(options.timeoutMs || 12000);
         const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
         try {
             const headers = {
-                "Content-Type": "application/json",
+                ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
                 ...(options.headers || {})
             };
             const savedTok = getStoredToken();
@@ -193,10 +195,22 @@
                 signal: controller ? controller.signal : undefined
             });
 
+            // Đọc text trước rồi mới JSON.parse trong try/catch để không bị crash nếu Cloudflare trả HTML lỗi
+            const rawText = await res.text();
             let data = {};
-            try {
-                data = await res.json();
-            } catch (_) {}
+            if (rawText) {
+                try {
+                    const parsed = JSON.parse(rawText);
+                    data = (parsed && typeof parsed === "object") ? parsed : { success: false, message: "Phản hồi không hợp lệ!" };
+                } catch (_) {
+                    data = {
+                        success: false,
+                        message: res.ok
+                            ? "Phản hồi từ máy chủ không đúng định dạng JSON!"
+                            : `Máy chủ trả về lỗi HTTP ${res.status}, vui lòng thử lại sau!`
+                    };
+                }
+            }
 
             if (res.ok && data && data.session_token && (path === "/api/auth/login" || path === "/api/auth/register" || path === "/api/auth/google")) {
                 setStoredToken(data.session_token);
@@ -219,7 +233,7 @@
                 data: {
                     success: false,
                     message: isTimeout
-                        ? "Kết nối máy chủ quá lâu, vui lòng thử lại!"
+                        ? "Kết nối máy chủ quá lâu (12s), vui lòng thử lại!"
                         : "Không thể kết nối máy chủ API! Vui lòng kiểm tra mạng và thử lại."
                 }
             };
@@ -231,7 +245,7 @@
     async function loadPublicConfig() {
         if (publicConfigCache) return publicConfigCache;
         try {
-            const res = await request("/api/config");
+            const res = await request("/api/config", { silentAuthCheck: true });
             if (res.ok && res.data && res.data.success) {
                 publicConfigCache = res.data;
                 if (Array.isArray(res.data.plans) && res.data.plans.length) {
@@ -252,6 +266,7 @@
         } catch (_) {}
         return {
             coin_rate_vnd: CFG.COIN_RATE_VND,
+            google_client_id: "",
             bank: getBankInfo(),
             plugin: CFG.PLUGIN,
             plans: CFG.PLANS,
@@ -270,6 +285,135 @@
         cachedUser = null;
         return null;
     }
+
+    // ==================== GOOGLE IDENTITY SERVICES (OAUTH 2.0) ====================
+
+    const GOOGLE_SVG = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+
+    const GoogleAuth = {
+        initializedClientId: null,
+        onSuccessHandler: null,
+        onErrorHandler: null,
+        busy: false,
+
+        isPlaceholder(val) {
+            const s = String(val || "").trim();
+            return !s || /YOUR_GOOGLE_CLIENT_ID|PLACEHOLDER/i.test(s);
+        },
+
+        resolveClientId() {
+            const fromServer = String(publicConfigCache?.google_client_id || "").trim();
+            if (!this.isPlaceholder(fromServer)) return fromServer;
+            const fromCfg = String(CFG.GOOGLE_CLIENT_ID || "").trim();
+            if (!this.isPlaceholder(fromCfg)) return fromCfg;
+            return "";
+        },
+
+        async handleCredentialResponse(response) {
+            if (this.busy) return;
+            const credential = String(response?.credential || "").trim();
+            if (!credential) {
+                const msg = "Không nhận được mã xác thực từ Google!";
+                if (typeof this.onErrorHandler === "function") this.onErrorHandler(msg);
+                showToast(msg, "error");
+                return;
+            }
+            this.busy = true;
+            try {
+                const res = await request("/api/auth/google", {
+                    method: "POST",
+                    body: { credential }
+                });
+                if (!res.ok || !res.data?.success || !res.data.user) {
+                    const msg = res.data?.message || "Đăng nhập Google thất bại!";
+                    if (typeof this.onErrorHandler === "function") this.onErrorHandler(msg);
+                    showToast(msg, "error");
+                    return;
+                }
+                showToast("Đăng nhập Google thành công!", "success");
+                if (typeof this.onSuccessHandler === "function") {
+                    this.onSuccessHandler(res.data.user);
+                }
+            } catch (_) {
+                const msg = "Có lỗi xảy ra khi xác thực Google!";
+                if (typeof this.onErrorHandler === "function") this.onErrorHandler(msg);
+                showToast(msg, "error");
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        renderFallbackButton(slotEl, reasonToast) {
+            slotEl.innerHTML = `
+                <button type="button" class="btn-google-fallback">
+                    ${GOOGLE_SVG}
+                    <span>Tiếp tục với Google</span>
+                </button>
+            `;
+            slotEl.querySelector("button")?.addEventListener("click", () => {
+                showToast(reasonToast, "info");
+            });
+        },
+
+        mount(selector, onSuccess, onError) {
+            this.onSuccessHandler = onSuccess;
+            this.onErrorHandler = onError;
+            const slots = Array.from(document.querySelectorAll(selector));
+            if (!slots.length) return;
+
+            const clientId = this.resolveClientId();
+            if (!clientId) {
+                slots.forEach(slot => {
+                    this.renderFallbackButton(
+                        slot,
+                        "Admin chưa dán GOOGLE_CLIENT_ID vào frontend/js/config.js (hoặc Worker Secrets GOOGLE_CLIENT_ID)!"
+                    );
+                });
+                return;
+            }
+
+            const tryRenderGis = (attempt = 0) => {
+                if (window.google && window.google.accounts && window.google.accounts.id) {
+                    if (this.initializedClientId !== clientId) {
+                        window.google.accounts.id.initialize({
+                            client_id: clientId,
+                            callback: (resp) => this.handleCredentialResponse(resp),
+                            auto_select: false,
+                            cancel_on_tap_outside: true
+                        });
+                        this.initializedClientId = clientId;
+                    }
+                    slots.forEach(slot => {
+                        slot.innerHTML = "";
+                        const width = Math.min(380, Math.max(240, Math.floor(slot.clientWidth || 320)));
+                        window.google.accounts.id.renderButton(slot, {
+                            type: "standard",
+                            theme: "outline",
+                            size: "large",
+                            text: "continue_with",
+                            shape: "rectangular",
+                            logo_alignment: "left",
+                            locale: "vi",
+                            width
+                        });
+                    });
+                    return;
+                }
+                if (attempt === 0) {
+                    slots.forEach(slot => {
+                        this.renderFallbackButton(slot, "Đang tải Google Sign-In, vui lòng bấm lại sau giây lát!");
+                    });
+                }
+                if (attempt < 20) {
+                    setTimeout(() => tryRenderGis(attempt + 1), 350);
+                }
+            };
+
+            tryRenderGis(0);
+        }
+    };
+
+    // ==================== DOWNLOAD PLUGIN ====================
 
     async function downloadPlugin(triggerBtn) {
         let origText = "";
@@ -420,7 +564,7 @@
                     </div>
                 </div>
                 <p style="font-size:12px; color:var(--text-dim); margin-top:10px; text-align:center;">
-                    Giữ nguyên cửa sổ này — ngay khi Admin duyệt đơn (hoặc ngân hàng báo tiền về) Key/Coin sẽ tự cập nhật tức thì!
+                    Giữ nguyên cửa sổ này — ngay khi ngân hàng báo tiền về hoặc Admin duyệt đơn, Key/Coin sẽ tự cập nhật tức thì!
                 </p>
             `;
 
@@ -457,7 +601,7 @@
             const pollOnce = async () => {
                 if (!this.currentOrder) return;
                 try {
-                    const res = await request(`/api/orders/${encodeURIComponent(this.currentOrder.order_code)}`);
+                    const res = await request(`/api/orders/${encodeURIComponent(this.currentOrder.order_code)}`, { silentAuthCheck: true });
                     if (!res.ok || !res.data?.success) return;
                     const o = res.data.order;
                     if (o.status === "PAID") {
@@ -527,6 +671,7 @@
         getStoredToken,
         setStoredToken,
         clearSession,
+        GoogleAuth,
         downloadPlugin,
         getBankInfo,
         buildVietQrUrl,

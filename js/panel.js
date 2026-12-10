@@ -14,7 +14,15 @@
     let userKeys = [];
     let historyLogs = [];
     let historyOrders = [];
+    let cardFeesList = [];
+    let cardFeesConfigured = false;
+    let cardHistory = [];
+    let cardPollTimer = null;
+    let cardPollCount = 0;
     const revealedKeys = new Set();
+
+    const DEFAULT_CARD_TELCOS = ["VIETTEL", "VINAPHONE", "MOBIFONE", "ZING", "GATE", "GARENA"];
+    const DEFAULT_CARD_AMOUNTS = [10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000];
 
     // Trạng thái modal gia hạn
     let activeRenewKey = null;
@@ -40,9 +48,32 @@
         const nameEl = document.getElementById("userDisplayName");
         const emailEl = document.getElementById("userDisplayEmail");
         const balEl = document.getElementById("walletBalanceText");
+        const avatarEl = document.getElementById("userAvatarImg");
         if (nameEl && currentUser) nameEl.textContent = currentUser.username || "Khách hàng";
         if (emailEl && currentUser) emailEl.textContent = currentUser.email || "";
         if (balEl && currentUser) balEl.textContent = API.formatCoin(currentUser.coin_balance || 0);
+        if (avatarEl && currentUser) {
+            if (currentUser.avatar_url && /^https:\/\//i.test(currentUser.avatar_url)) {
+                avatarEl.src = currentUser.avatar_url;
+                avatarEl.style.display = "block";
+            } else {
+                avatarEl.style.display = "none";
+            }
+        }
+    }
+
+    function switchTopupSubtab(subName) {
+        const valid = subName === "card" ? "card" : "bank";
+        document.querySelectorAll("[data-topup-subtab]").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.topupSubtab === valid);
+        });
+        document.querySelectorAll(".topup-subpanel").forEach(sec => {
+            sec.classList.toggle("active", sec.id === `subtab-${valid}`);
+        });
+        if (valid === "card") {
+            if (!cardFeesList.length) loadCardFees(false);
+            refreshCardHistory();
+        }
     }
 
     function switchPanelTab(tabName) {
@@ -485,6 +516,299 @@
         updateTopupPreview();
     }
 
+    // ==================== TAB 2B: NẠP THẺ CÀO TỰ ĐỘNG CARD2K ====================
+
+    function stopCardPolling() {
+        if (cardPollTimer) {
+            clearInterval(cardPollTimer);
+            cardPollTimer = null;
+        }
+    }
+
+    function updateCardPollHint() {
+        const hint = document.getElementById("cardPollHint");
+        if (!hint) return;
+        const pendingCnt = cardHistory.filter(c => c.status === "PENDING").length;
+        if (pendingCnt > 0 && cardPollTimer) {
+            const maxAttempts = Number(CFG.CARD_POLL_MAX_ATTEMPTS || 10);
+            hint.textContent = `Đang tự động theo dõi ${pendingCnt} thẻ chờ duyệt (lần ${cardPollCount}/${maxAttempts}, mỗi 12 giây)...`;
+        } else if (pendingCnt > 0) {
+            hint.textContent = `Có ${pendingCnt} thẻ đang chờ duyệt — bấm "Kiểm tra" hoặc "Làm mới" để cập nhật.`;
+        } else {
+            hint.textContent = "Tự động kiểm tra mỗi 12 giây khi có thẻ đang chờ duyệt.";
+        }
+    }
+
+    function ensureCardPolling(resetCount = false) {
+        if (resetCount) cardPollCount = 0;
+        const hasPending = cardHistory.some(c => c.status === "PENDING");
+        const maxAttempts = Number(CFG.CARD_POLL_MAX_ATTEMPTS || 10);
+        const intervalMs = Math.max(5000, Number(CFG.CARD_POLL_INTERVAL_MS || 12000));
+
+        if (!hasPending) {
+            stopCardPolling();
+            updateCardPollHint();
+            return;
+        }
+        if (cardPollTimer || cardPollCount >= maxAttempts) {
+            updateCardPollHint();
+            return;
+        }
+
+        cardPollTimer = setInterval(async () => {
+            cardPollCount++;
+            try {
+                const [histRes, me] = await Promise.all([
+                    API.request("/api/card/history", { silentAuthCheck: true }),
+                    API.getMe()
+                ]);
+                const prevBalance = Number(currentUser?.coin_balance || 0);
+                if (me) {
+                    currentUser = me;
+                    updateWalletDisplay();
+                    if (Number(me.coin_balance || 0) > prevBalance) {
+                        API.showToast(`Số dư ví đã tăng thêm ${API.formatCoin(Number(me.coin_balance) - prevBalance)}!`, "success");
+                    }
+                }
+                if (histRes.ok && histRes.data?.success) {
+                    cardHistory = Array.isArray(histRes.data.cards) ? histRes.data.cards : [];
+                    renderCardHistory();
+                }
+            } catch (_) {}
+
+            const stillPending = cardHistory.some(c => c.status === "PENDING");
+            if (!stillPending || cardPollCount >= maxAttempts) {
+                stopCardPolling();
+            }
+            updateCardPollHint();
+        }, intervalMs);
+
+        updateCardPollHint();
+    }
+
+    function getSelectedCardFeeEntry() {
+        const telco = document.getElementById("cardTelcoSelect")?.value || "";
+        const amount = Number(document.getElementById("cardAmountSelect")?.value || 0);
+        return cardFeesList.find(f => f.telco === telco && Number(f.value) === amount) || null;
+    }
+
+    function updateCardReceivePreview() {
+        const amount = Number(document.getElementById("cardAmountSelect")?.value || 0);
+        const entry = getSelectedCardFeeEntry();
+        const discountEl = document.getElementById("cardDiscountText");
+        const penaltyEl = document.getElementById("cardPenaltyRowText");
+        const penaltyBannerEl = document.getElementById("cardPenaltyPercentText");
+        const receiveEl = document.getElementById("cardReceivePreview");
+
+        if (entry) {
+            const disc = Number(entry.fees || 0);
+            const pen = Number(entry.penalty || 50);
+            const receiveCoin = Number(entry.receive_coin ?? API.vndToCoin(Math.floor(amount * (100 - disc) / 100)));
+            if (discountEl) discountEl.textContent = `${disc}%`;
+            if (penaltyEl) penaltyEl.textContent = `${pen}%`;
+            if (penaltyBannerEl) penaltyBannerEl.textContent = String(pen);
+            if (receiveEl) receiveEl.textContent = `+${API.formatCoin(receiveCoin)}`;
+        } else {
+            if (discountEl) discountEl.textContent = cardFeesConfigured ? "Đang cập nhật" : "Chưa cấu hình";
+            if (penaltyEl) penaltyEl.textContent = "50%";
+            if (penaltyBannerEl) penaltyBannerEl.textContent = "50";
+            if (receiveEl) receiveEl.textContent = amount > 0 ? `~${API.formatCoin(API.vndToCoin(amount))}` : "+0 Coin";
+        }
+    }
+
+    function populateCardAmountsForTelco(telco) {
+        const amountSelect = document.getElementById("cardAmountSelect");
+        if (!amountSelect) return;
+        const prevVal = Number(amountSelect.value || 50000);
+        const rows = cardFeesList
+            .filter(f => f.telco === telco)
+            .sort((a, b) => Number(a.value) - Number(b.value));
+
+        if (rows.length) {
+            amountSelect.innerHTML = rows.map(r => {
+                const label = `${API.formatVnd(r.value)} (CK ${r.fees}% • Nhận +${API.formatCoin(r.receive_coin)})`;
+                return `<option value="${Number(r.value)}">${API.escapeHtml(label)}</option>`;
+            }).join("");
+            if (rows.some(r => Number(r.value) === prevVal)) {
+                amountSelect.value = String(prevVal);
+            }
+        } else {
+            amountSelect.innerHTML = DEFAULT_CARD_AMOUNTS.map(v =>
+                `<option value="${v}">${API.escapeHtml(API.formatVnd(v))}</option>`
+            ).join("");
+            if (DEFAULT_CARD_AMOUNTS.includes(prevVal)) amountSelect.value = String(prevVal);
+        }
+        updateCardReceivePreview();
+    }
+
+    function populateCardTelcos(telcos) {
+        const select = document.getElementById("cardTelcoSelect");
+        const pills = document.getElementById("cardTelcoPills");
+        if (!select) return;
+
+        const list = (Array.isArray(telcos) && telcos.length) ? telcos : DEFAULT_CARD_TELCOS;
+        const prev = select.value;
+        select.innerHTML = list.map(t => `<option value="${API.escapeHtml(t)}">${API.escapeHtml(t)}</option>`).join("");
+        const activeTelco = list.includes(prev) ? prev : list[0];
+        select.value = activeTelco;
+
+        if (pills) {
+            pills.innerHTML = list.map(t => `
+                <button type="button" class="telco-pill ${t === activeTelco ? "active" : ""}" data-select-telco="${API.escapeHtml(t)}">
+                    ${API.escapeHtml(t)}
+                </button>
+            `).join("");
+            pills.querySelectorAll("[data-select-telco]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const chosen = btn.dataset.selectTelco;
+                    select.value = chosen;
+                    pills.querySelectorAll(".telco-pill").forEach(b => b.classList.toggle("active", b.dataset.selectTelco === chosen));
+                    populateCardAmountsForTelco(chosen);
+                });
+            });
+        }
+        populateCardAmountsForTelco(activeTelco);
+    }
+
+    async function loadCardFees(forceRefresh = false) {
+        const errBox = document.getElementById("cardFeeErrorBox");
+        const reloadBtn = document.getElementById("reloadCardFeesBtn");
+        let origText = "";
+        if (reloadBtn) {
+            origText = reloadBtn.textContent;
+            reloadBtn.disabled = true;
+            reloadBtn.textContent = "Đang tải...";
+        }
+
+        try {
+            const res = await API.request(forceRefresh ? "/api/card/fees?refresh=1" : "/api/card/fees", { silentAuthCheck: true });
+            if (res.ok && res.data?.success && res.data.configured) {
+                cardFeesConfigured = true;
+                cardFeesList = Array.isArray(res.data.fees) ? res.data.fees : [];
+                if (errBox) errBox.style.display = "none";
+                populateCardTelcos(res.data.telcos);
+            } else {
+                cardFeesConfigured = false;
+                cardFeesList = [];
+                if (errBox) {
+                    errBox.textContent = res.data?.message || "Cổng nạp thẻ Card2K tạm chưa sẵn sàng.";
+                    errBox.style.display = "block";
+                }
+                populateCardTelcos(DEFAULT_CARD_TELCOS);
+            }
+        } catch (_) {
+            cardFeesConfigured = false;
+            if (errBox) {
+                errBox.textContent = "Không tải được bảng phí thẻ cào, vui lòng thử lại!";
+                errBox.style.display = "block";
+            }
+            populateCardTelcos(DEFAULT_CARD_TELCOS);
+        } finally {
+            if (reloadBtn && document.body.contains(reloadBtn)) {
+                reloadBtn.disabled = false;
+                reloadBtn.textContent = origText;
+            }
+        }
+    }
+
+    function cardStatusBadgeHtml(status) {
+        if (status === "SUCCESS") return `<span class="card-status-badge card-status-success">Thành công</span>`;
+        if (status === "WRONG_AMOUNT") return `<span class="card-status-badge card-status-wrong">Sai mệnh giá</span>`;
+        if (status === "PENDING") return `<span class="card-status-badge card-status-pending">Chờ duyệt</span>`;
+        return `<span class="card-status-badge card-status-failed">Thất bại</span>`;
+    }
+
+    function renderCardHistory() {
+        const container = document.getElementById("cardHistoryContainer");
+        if (!container) return;
+
+        if (!cardHistory.length) {
+            container.innerHTML = `<div class="empty-state" style="padding:26px;"><p style="margin:0;">Chưa có giao dịch nạp thẻ cào nào.</p></div>`;
+            updateCardPollHint();
+            return;
+        }
+
+        container.innerHTML = `<div class="history-list">${cardHistory.map(c => {
+            const isPending = c.status === "PENDING";
+            const coinHtml = Number(c.credited_coins || 0) > 0
+                ? `<span class="history-delta-pos mono">+${API.formatCoin(c.credited_coins)}</span>`
+                : `<span class="mono" style="color:var(--text-dim);">0 Coin</span>`;
+            return `
+                <div class="history-item">
+                    <div style="min-width: 190px; flex: 1;">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:700; font-size:14px;">
+                            <span>${API.escapeHtml(c.telco)}</span>
+                            <span class="mono" style="color:var(--gold);">${API.formatVnd(c.declared_value)}</span>
+                            ${cardStatusBadgeHtml(c.status)}
+                        </div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
+                            Serial: <span class="mono">${API.escapeHtml(c.serial)}</span> • ${API.escapeHtml(API.formatDateTimeVN(c.created_at))}
+                        </div>
+                        ${c.message ? `<div style="font-size:11.5px; color:var(--text-dim); margin-top:2px;">${API.escapeHtml(c.message)}</div>` : ""}
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        ${coinHtml}
+                        ${isPending ? `<button type="button" class="btn btn-outline btn-sm" data-check-card="${API.escapeHtml(c.request_id)}">Kiểm tra</button>` : ""}
+                    </div>
+                </div>
+            `;
+        }).join("")}</div>`;
+
+        container.querySelectorAll("[data-check-card]").forEach(btn => {
+            btn.addEventListener("click", () => checkPendingCard(btn.dataset.checkCard, btn));
+        });
+        updateCardPollHint();
+    }
+
+    async function refreshCardHistory() {
+        try {
+            const res = await API.request("/api/card/history", { silentAuthCheck: true });
+            if (res.ok && res.data?.success) {
+                cardHistory = Array.isArray(res.data.cards) ? res.data.cards : [];
+                renderCardHistory();
+                ensureCardPolling(false);
+            }
+        } catch (_) {}
+    }
+
+    async function checkPendingCard(requestId, btn) {
+        const origText = btn ? btn.textContent : "";
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Đang tra...";
+        }
+        try {
+            const res = await API.request(`/api/card/check/${encodeURIComponent(requestId)}`, {
+                method: "POST"
+            });
+            if (!res.ok || !res.data?.success) {
+                API.showToast(res.data?.message || "Không kiểm tra được trạng thái thẻ lúc này!", "error");
+                return;
+            }
+            if (currentUser && Number.isFinite(Number(res.data.coin_balance))) {
+                currentUser.coin_balance = Number(res.data.coin_balance);
+                updateWalletDisplay();
+            }
+            const st = res.data.status;
+            if (st === "SUCCESS" || st === "WRONG_AMOUNT") {
+                API.showToast(res.data.message || `Thẻ duyệt thành công (+${API.formatCoin(res.data.credited_coins)})!`, "success");
+            } else if (st === "PENDING") {
+                API.showToast(res.data.message || "Thẻ vẫn đang chờ duyệt, vui lòng đợi thêm!", "info");
+            } else {
+                API.showToast(res.data.message || "Thẻ không hợp lệ hoặc bị từ chối!", "error");
+            }
+            await refreshCardHistory();
+            await refreshPanelData();
+        } catch (_) {
+            API.showToast("Có lỗi khi kiểm tra thẻ cào!", "error");
+        } finally {
+            if (btn && document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+    }
+
     // ==================== TAB 3: LỊCH SỬ GIAO DỊCH ====================
 
     function orderTypeLabel(type) {
@@ -624,8 +948,101 @@
             btn.addEventListener("click", () => switchPanelTab(btn.dataset.panelTab));
         });
 
+        document.querySelectorAll("[data-topup-subtab]").forEach(btn => {
+            btn.addEventListener("click", () => switchTopupSubtab(btn.dataset.topupSubtab));
+        });
+
         document.getElementById("quickTopupBtn")?.addEventListener("click", () => {
             switchPanelTab("topup");
+        });
+
+        document.getElementById("reloadCardFeesBtn")?.addEventListener("click", () => loadCardFees(true));
+        document.getElementById("refreshCardHistoryBtn")?.addEventListener("click", async (e) => {
+            const btn = e.currentTarget;
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Đang tải...";
+            try {
+                await refreshCardHistory();
+                const me = await API.getMe();
+                if (me) {
+                    currentUser = me;
+                    updateWalletDisplay();
+                }
+            } finally {
+                if (document.body.contains(btn)) {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                }
+            }
+        });
+
+        document.getElementById("cardTelcoSelect")?.addEventListener("change", (e) => {
+            const chosen = e.target.value;
+            document.querySelectorAll("#cardTelcoPills .telco-pill").forEach(b => {
+                b.classList.toggle("active", b.dataset.selectTelco === chosen);
+            });
+            populateCardAmountsForTelco(chosen);
+        });
+
+        document.getElementById("cardAmountSelect")?.addEventListener("change", updateCardReceivePreview);
+
+        document.getElementById("cardChargeForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const telco = document.getElementById("cardTelcoSelect")?.value || "";
+            const amount = Number(document.getElementById("cardAmountSelect")?.value || 0);
+            const serialEl = document.getElementById("cardSerialInput");
+            const codeEl = document.getElementById("cardCodeInput");
+            const serial = String(serialEl?.value || "").trim().replace(/\s+/g, "");
+            const code = String(codeEl?.value || "").trim().replace(/\s+/g, "");
+            const btn = document.getElementById("submitCardChargeBtn");
+
+            if (!telco || !amount || serial.length < 5 || code.length < 5) {
+                API.showToast("Vui lòng nhập đầy đủ nhà mạng, mệnh giá, số Serial và mã thẻ!", "error");
+                return;
+            }
+
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Đang gửi thẻ...";
+
+            try {
+                const res = await API.request("/api/card/charge", {
+                    method: "POST",
+                    body: { telco, amount, serial, code }
+                });
+
+                if (!res.ok || !res.data?.success) {
+                    API.showToast(res.data?.message || "Gửi thẻ cào thất bại!", "error");
+                    await refreshCardHistory();
+                    return;
+                }
+
+                if (serialEl) serialEl.value = "";
+                if (codeEl) codeEl.value = "";
+
+                if (currentUser && Number.isFinite(Number(res.data.coin_balance))) {
+                    currentUser.coin_balance = Number(res.data.coin_balance);
+                    updateWalletDisplay();
+                }
+
+                if (res.data.status === "SUCCESS" || res.data.status === "WRONG_AMOUNT") {
+                    API.showToast(res.data.message || `Nạp thẻ thành công (+${API.formatCoin(res.data.credited_coins)})!`, "success");
+                    await refreshPanelData();
+                } else {
+                    API.showToast(res.data.message || "Thẻ đã gửi! Hệ thống đang duyệt tự động...", "info");
+                }
+
+                await refreshCardHistory();
+                ensureCardPolling(true);
+            } catch (_) {
+                API.showToast("Có lỗi xảy ra khi gửi thẻ cào!", "error");
+            } finally {
+                if (btn && document.body.contains(btn)) {
+                    btn.disabled = false;
+                    btn.textContent = origText;
+                }
+            }
         });
 
         document.getElementById("panelLogoutBtn")?.addEventListener("click", async () => {
@@ -704,14 +1121,18 @@
         renderTopupPresets();
         bindEvents();
 
-        // Xử lý query ?tab=topup&amount=... (khi chuyển từ cảnh báo thiếu Coin ở cửa hàng)
+        // Xử lý query ?tab=topup&amount=...&method=card
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab");
         const amount = params.get("amount");
+        const method = params.get("method");
         if (amount) setTopupInputAmount(Number(amount));
         if (tab) switchPanelTab(tab);
+        if (method === "card") switchTopupSubtab("card");
 
         await refreshPanelData();
+        // Tải sẵn lịch sử thẻ & bắt đầu polling nếu còn thẻ PENDING
+        await refreshCardHistory();
     }
 
     document.addEventListener("DOMContentLoaded", init);

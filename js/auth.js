@@ -73,6 +73,11 @@
 
         await API.loadPublicConfig();
 
+        // Mount nút "Tiếp tục với Google" trên cả 2 tab Đăng nhập & Đăng ký
+        API.GoogleAuth.mount(".google-btn-slot", () => {
+            setTimeout(redirectAfterAuth, 250);
+        }, showError);
+
         // Nếu đã có phiên hợp lệ thì chuyển thẳng tới đích
         const me = await API.getMe();
         if (me) {

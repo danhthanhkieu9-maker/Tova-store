@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/style.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
     <!-- NAVBAR -->
@@ -118,7 +119,7 @@
                         <div class="module-icon">🪙</div>
                         <h3>1. Thanh Toán Bằng Ví Coin</h3>
                         <p style="font-size: 13.5px; margin-top: 6px;">
-                            Nạp Coin 1 lần bằng VietQR (tỷ lệ minh bạch 1 VNĐ = 1 Coin) để mua nhiều Key hoặc gia hạn tức thì chỉ với 1 lần nhấn, không cần quét QR lặp lại.
+                            Nạp Coin nhanh qua VietQR hoặc Thẻ cào tự động (tỷ lệ minh bạch 1 VNĐ = 1 Coin) để mua nhiều Key hoặc gia hạn tức thì chỉ với 1 lần nhấn.
                         </p>
                     </div>
                     <div class="module-card" style="padding: 24px;">
@@ -175,6 +176,8 @@
                     <input type="password" id="modalLoginPass" class="form-input" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block" id="modalLoginSubmit">Đăng nhập</button>
+                <div class="divider">hoặc</div>
+                <div class="google-btn-slot" data-google-slot="modal-login"></div>
             </form>
 
             <!-- Form Đăng ký -->
@@ -196,6 +199,8 @@
                     <input type="password" id="modalRegConfirm" class="form-input" placeholder="Nhập lại mật khẩu" minlength="8" autocomplete="new-password" required>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block" id="modalRegSubmit">Tạo tài khoản &amp; Tiếp tục</button>
+                <div class="divider">hoặc</div>
+                <div class="google-btn-slot" data-google-slot="modal-register"></div>
             </form>
         </div>
     </div>

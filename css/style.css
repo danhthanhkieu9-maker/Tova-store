@@ -1053,7 +1053,201 @@ a {
 .google-btn-slot {
     display: flex;
     justify-content: center;
+    align-items: center;
     min-height: 44px;
+    width: 100%;
+}
+
+.btn-google-fallback {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #1f1f1f;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.18s ease;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.btn-google-fallback:hover:not(:disabled) {
+    background: #f6f6f6;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+}
+
+.btn-google-fallback:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.panel-user-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.user-avatar-img {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid rgba(255, 208, 0, 0.55);
+    box-shadow: 0 0 18px rgba(255, 106, 0, 0.25);
+    flex-shrink: 0;
+}
+
+/* ============================ TOPUP SUB-TABS & CARD2K ============================ */
+
+.topup-subtabs {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: rgba(7, 6, 6, 0.78);
+    padding: 5px;
+    border-radius: 14px;
+    border: 1px solid var(--border-gold);
+    margin-bottom: 20px;
+    width: 100%;
+    max-width: 520px;
+}
+
+.subtab-btn {
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s;
+}
+
+.subtab-btn.active {
+    background: linear-gradient(135deg, var(--gold), var(--flame));
+    color: #140A05;
+}
+
+.topup-subpanel {
+    display: none;
+}
+
+.topup-subpanel.active {
+    display: block;
+}
+
+.card-topup-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.card-form-panel,
+.card-history-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-gold);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+}
+
+.telco-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.telco-pill {
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-gold);
+    background: rgba(7, 6, 6, 0.8);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.telco-pill.active,
+.telco-pill:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(255, 208, 0, 0.12);
+}
+
+.card-preview-box {
+    background: rgba(7, 6, 6, 0.82);
+    border: 1px solid rgba(255, 208, 0, 0.3);
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 16px;
+    display: grid;
+    gap: 8px;
+}
+
+.card-preview-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+}
+
+.card-receive-highlight {
+    color: #34D399;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.card-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.card-status-pending {
+    background: rgba(255, 208, 0, 0.14);
+    border-color: rgba(255, 208, 0, 0.42);
+    color: #FDE68A;
+}
+
+.card-status-success {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.42);
+    color: #6EE7B7;
+}
+
+.card-status-wrong {
+    background: rgba(255, 106, 0, 0.18);
+    border-color: rgba(255, 106, 0, 0.45);
+    color: #FDBA74;
+}
+
+.card-status-failed {
+    background: rgba(255, 46, 0, 0.16);
+    border-color: rgba(255, 46, 0, 0.42);
+    color: #FCA5A5;
+}
+
+@media (max-width: 920px) {
+    .card-topup-layout {
+        grid-template-columns: 1fr;
+    }
 }
 
 .alert-box {

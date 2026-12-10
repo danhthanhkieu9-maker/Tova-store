@@ -165,6 +165,7 @@
 
         switchAuthTab(mode);
         modal.classList.add("open");
+        API.GoogleAuth.mount("#authModal .google-btn-slot", onAuthCompleted, showAuthError);
     }
 
     function closeAuthModal() {
@@ -486,6 +487,7 @@
         bindStaticEvents();
 
         await API.loadPublicConfig();
+        API.GoogleAuth.mount("#authModal .google-btn-slot", onAuthCompleted, showAuthError);
         if (CFG.PLUGIN && CFG.PLUGIN.version) {
             const pill = document.getElementById("heroVersionPill");
             if (pill) {

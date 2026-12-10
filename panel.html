@@ -44,9 +44,12 @@
         <div id="panelContent" style="display: none;">
             <!-- Header Thông tin cá nhân + Ví Coin -->
             <section class="panel-header-card">
-                <div class="panel-user-info">
-                    <h1>Xin chào, <span class="gradient-text" id="userDisplayName">—</span></h1>
-                    <p id="userDisplayEmail">—</p>
+                <div class="panel-user-wrap">
+                    <img id="userAvatarImg" class="user-avatar-img" src="" alt="Avatar" style="display: none;">
+                    <div class="panel-user-info">
+                        <h1>Xin chào, <span class="gradient-text" id="userDisplayName">—</span></h1>
+                        <p id="userDisplayEmail">—</p>
+                    </div>
                 </div>
 
                 <div class="wallet-box">
@@ -64,7 +67,7 @@
                     🔑 Key của tôi (<span id="keyCountBadge">0</span>)
                 </button>
                 <button type="button" class="tab-btn" data-panel-tab="topup" role="tab">
-                    🪙 Nạp Coin (VietQR)
+                    🪙 Nạp Coin
                 </button>
                 <button type="button" class="tab-btn" data-panel-tab="history" role="tab">
                     🧾 Lịch sử giao dịch
@@ -77,31 +80,118 @@
                 <div id="keysContainer"></div>
             </section>
 
-            <!-- TAB 2: NẠP COIN QUA VIETQR -->
+            <!-- TAB 2: NẠP COIN (CHUYỂN KHOẢN VIETQR + THẺ CÀO TỰ ĐỘNG CARD2K) -->
             <section class="tab-panel" id="tab-topup">
-                <div class="topup-card">
-                    <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 6px;">Nạp Coin Qua Ngân Hàng (VietQR)</h2>
-                    <p style="font-size: 13.5px; color: var(--text-muted);" id="topupRateDesc">
-                        Tỷ lệ quy đổi: <strong>1 VNĐ = 1 Coin</strong>. Quét mã VietQR chuyển đúng nội dung rồi bấm Xác nhận &amp; Gửi mã đơn cho Admin duyệt.
-                    </p>
+                <div class="topup-subtabs" role="tablist">
+                    <button type="button" class="subtab-btn active" data-topup-subtab="bank" role="tab">
+                        🏦 Chuyển khoản Bank (VietQR)
+                    </button>
+                    <button type="button" class="subtab-btn" data-topup-subtab="card" role="tab">
+                        💳 Nạp thẻ cào (Tự động)
+                    </button>
+                </div>
 
-                    <div class="preset-grid" id="topupPresetsGrid"></div>
+                <!-- SUBTAB 2A: CHUYỂN KHOẢN BANK (VIETQR) -->
+                <div class="topup-subpanel active" id="subtab-bank">
+                    <div class="topup-card">
+                        <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 6px;">Nạp Coin Qua Ngân Hàng (VietQR)</h2>
+                        <p style="font-size: 13.5px; color: var(--text-muted);" id="topupRateDesc">
+                            Tỷ lệ quy đổi: <strong>1 VNĐ = 1 Coin</strong>. Quét mã VietQR chuyển đúng nội dung rồi bấm Xác nhận &amp; Gửi mã đơn cho Admin duyệt.
+                        </p>
 
-                    <form id="topupForm" style="margin-top: 16px;">
-                        <div class="form-group">
-                            <label for="topupAmountInput">Hoặc nhập số tiền muốn nạp (VNĐ, tối thiểu 10.000đ)</label>
-                            <input type="number" id="topupAmountInput" class="form-input mono" min="10000" max="50000000" step="1000" value="100000" required>
+                        <div class="preset-grid" id="topupPresetsGrid"></div>
+
+                        <form id="topupForm" style="margin-top: 16px;">
+                            <div class="form-group">
+                                <label for="topupAmountInput">Hoặc nhập số tiền muốn nạp (VNĐ, tối thiểu 10.000đ)</label>
+                                <input type="number" id="topupAmountInput" class="form-input mono" min="10000" max="50000000" step="1000" value="100000" required>
+                            </div>
+
+                            <div class="bank-row" style="margin-bottom: 16px;">
+                                <span class="bank-row-label">Số Coin sẽ nhận được</span>
+                                <span class="bank-row-val mono" style="color: var(--gold);" id="topupCoinPreview">100.000 Coin</span>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-block btn-lg" id="createTopupQrBtn">
+                                Tạo mã VietQR Nạp Coin
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- SUBTAB 2B: NẠP THẺ CÀO TỰ ĐỘNG CARD2K -->
+                <div class="topup-subpanel" id="subtab-card">
+                    <div class="card-topup-layout">
+                        <div class="card-form-panel">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+                                <h2 style="font-size: 19px; font-weight: 800;">Nạp Thẻ Cào Tự Động</h2>
+                                <button type="button" class="btn btn-outline btn-sm" id="reloadCardFeesBtn">↻ Tải phí</button>
+                            </div>
+                            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
+                                Hệ thống gạch thẻ tự động 24/7 — Coin được cộng trực tiếp vào ví ngay khi thẻ duyệt thành công.
+                            </p>
+
+                            <div class="alert-box alert-warn" id="cardPenaltyNotice">
+                                ⚠️ <strong>Cảnh báo quan trọng:</strong> Vui lòng chọn đúng mệnh giá! Nếu chọn <strong>sai mệnh giá</strong>, hệ thống trừ <strong><span id="cardPenaltyPercentText">50</span>%</strong> giá trị thực của thẻ.
+                            </div>
+                            <div class="alert-box alert-error" id="cardFeeErrorBox" style="display: none;"></div>
+
+                            <form id="cardChargeForm">
+                                <div class="form-group">
+                                    <label for="cardTelcoSelect">1. Chọn nhà mạng</label>
+                                    <div class="telco-pills" id="cardTelcoPills"></div>
+                                    <select id="cardTelcoSelect" class="form-input" required></select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="cardAmountSelect">2. Chọn mệnh giá thẻ (chọn chính xác)</label>
+                                    <select id="cardAmountSelect" class="form-input mono" required></select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="cardSerialInput">3. Số Serial thẻ</label>
+                                    <input type="text" id="cardSerialInput" class="form-input mono" placeholder="Nhập chính xác số Serial" autocomplete="off" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="cardCodeInput">4. Mã thẻ cào (PIN)</label>
+                                    <input type="text" id="cardCodeInput" class="form-input mono" placeholder="Nhập mã thẻ sau lớp tráng bạc" autocomplete="off" required>
+                                </div>
+
+                                <div class="card-preview-box">
+                                    <div class="card-preview-row">
+                                        <span class="bank-row-label">Chiết khấu nhà mạng</span>
+                                        <strong class="mono" id="cardDiscountText">—</strong>
+                                    </div>
+                                    <div class="card-preview-row">
+                                        <span class="bank-row-label">Phạt sai mệnh giá</span>
+                                        <strong class="mono" style="color: #FDBA74;" id="cardPenaltyRowText">50%</strong>
+                                    </div>
+                                    <div class="card-preview-row" style="padding-top:6px; border-top:1px solid rgba(255,180,0,0.16);">
+                                        <span class="bank-row-label" style="color: var(--text-main); font-weight: 700;">Thực nhận vào ví</span>
+                                        <span class="mono card-receive-highlight" id="cardReceivePreview">+0 Coin</span>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-block btn-lg" id="submitCardChargeBtn">
+                                    Gửi Thẻ Nạp Coin Ngay
+                                </button>
+                            </form>
                         </div>
 
-                        <div class="bank-row" style="margin-bottom: 16px;">
-                            <span class="bank-row-label">Số Coin sẽ nhận được</span>
-                            <span class="bank-row-val mono" style="color: var(--gold);" id="topupCoinPreview">100.000 Coin</span>
+                        <div class="card-history-panel">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+                                <div>
+                                    <h3 style="font-size: 17px; font-weight: 800;">Lịch sử nạp thẻ (20 gần nhất)</h3>
+                                    <p style="font-size: 12px; color: var(--text-muted);" id="cardPollHint">
+                                        Tự động kiểm tra mỗi 12 giây khi có thẻ đang chờ duyệt.
+                                    </p>
+                                </div>
+                                <button type="button" class="btn btn-outline btn-sm" id="refreshCardHistoryBtn">↻ Làm mới</button>
+                            </div>
+                            <div id="cardHistoryContainer"></div>
                         </div>
-
-                        <button type="submit" class="btn btn-primary btn-block btn-lg" id="createTopupQrBtn">
-                            Tạo mã VietQR Nạp Coin
-                        </button>
-                    </form>
+                    </div>
                 </div>
             </section>
 

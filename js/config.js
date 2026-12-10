@@ -2,24 +2,30 @@
  * ==============================================================================
  * Cấu hình trung tâm TovaCore Store — Đồng bộ 100% với Admin Panel & Cloudflare D1
  * Chạy mượt trên https://store.topmc.asia/ và https://danhthanhkieu9-maker.github.io/Tova-store/
+ * TUYỆT ĐỐI KHÔNG đặt secret, partner_key hay mật khẩu trong tệp công khai này.
  * ==============================================================================
  */
 window.TOVACORE_CONFIG = {
-    // URL Store API Worker (dùng chung Cloudflare D1 với Admin Panel — không dấu '/' ở cuối)
+    // URL Store API Worker (tự động loại bỏ dấu '/' dư ở cuối trong api.js)
     API_BASE_URL: "https://tovacore-store.lemdanh8.workers.dev",
+
+    // Google OAuth 2.0 Web Client ID (dán Client ID vào đây hoặc cấu hình trên Worker Secrets GOOGLE_CLIENT_ID)
+    GOOGLE_CLIENT_ID: "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
 
     // Thông tin ngân hàng dự phòng hiển thị VietQR (ưu tiên cấu hình từ Worker Secrets nếu có)
     BANK_ID: "MB",
     BANK_ACCOUNT_NO: "0123456789",
     BANK_ACCOUNT_NAME: "TOVACORE ADMIN",
 
-    // Link Discord / Zalo Admin để khách gửi mã đơn cho Admin duyệt nhanh 1 chạm trên Tova-admin
+    // Link Discord / Zalo Admin để khách gửi mã đơn cho Admin duyệt nhanh
     ADMIN_DISCORD_URL: "https://discord.gg/tovacore",
     ADMIN_ZALO_URL: "https://zalo.me/0123456789",
 
-    // Tỷ lệ quy đổi Coin & chu kỳ kiểm tra trạng thái duyệt đơn tự động (4.5 giây)
+    // Tỷ lệ quy đổi Coin & chu kỳ kiểm tra trạng thái thanh toán
     COIN_RATE_VND: 1,
     QR_POLL_INTERVAL_MS: 4500,
+    CARD_POLL_INTERVAL_MS: 12000,
+    CARD_POLL_MAX_ATTEMPTS: 10,
     TOPUP_PRESETS: [50000, 100000, 200000, 500000],
 
     // Thông tin mặc định gói Plugin (tự đồng bộ bản mới nhất do Admin upload từ Tova-admin)
