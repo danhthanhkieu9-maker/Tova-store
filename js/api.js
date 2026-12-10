@@ -506,14 +506,20 @@
 
             const titleEl = document.getElementById("qrModalTitle");
             const bodyEl = document.getElementById("qrModalBody");
-            titleEl.textContent = order.title || "Thanh toán VietQR";
+            titleEl.textContent = order.title || "Thanh toán VietQR (payOS)";
 
             const bank = getBankInfo(order.bank);
-            const qrUrl = order.qr_url || buildVietQrUrl(order.amount_vnd, order.order_code, bank);
-            const qrHtml = qrUrl
-                ? `<div class="qr-frame"><img src="${escapeHtml(qrUrl)}" alt="Mã VietQR thanh toán"></div>`
+            const transferContent = String(order.transfer_content || order.payos_description || order.order_code || "").trim();
+            const fallbackQrUrl = order.qr_url || buildVietQrUrl(order.amount_vnd, transferContent, bank);
+            const primaryQrUrl = order.payos_qr_code
+                ? `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&ecc=M&data=${encodeURIComponent(order.payos_qr_code)}`
+                : fallbackQrUrl;
+            const qrHtml = primaryQrUrl
+                ? `<div class="qr-frame"><img id="qrCodeImg" src="${escapeHtml(primaryQrUrl)}" alt="Mã VietQR thanh toán"></div>`
                 : `<div class="alert-box alert-warn">Chưa cấu hình tài khoản ngân hàng. Vui lòng chuyển khoản đúng nội dung bên dưới.</div>`;
 
+            const checkoutUrl = String(order.checkout_url || order.payos_checkout_url || "").trim();
+            const isPayos = Boolean(checkoutUrl || order.payos_qr_code || order.provider === "payos");
             const discordUrl = String(CFG.ADMIN_DISCORD_URL || "").trim();
             const zaloUrl = String(CFG.ADMIN_ZALO_URL || "").trim();
 
@@ -545,18 +551,19 @@
                     <div class="bank-row">
                         <span class="bank-row-label">Nội dung CK (Bắt buộc)</span>
                         <span class="bank-row-val">
-                            <span class="bank-memo">${escapeHtml(order.order_code)}</span>
-                            <button type="button" class="btn btn-primary btn-sm" data-copy="${escapeHtml(order.order_code)}" data-label="Nội dung CK">Copy</button>
+                            <span class="bank-memo">${escapeHtml(transferContent)}</span>
+                            <button type="button" class="btn btn-primary btn-sm" data-copy="${escapeHtml(transferContent)}" data-label="Nội dung CK">Copy</button>
                         </span>
                     </div>
                 </div>
                 <div class="poll-status" id="qrPollBar" style="margin-bottom:12px;">
-                    <span><span class="pulse-dot"></span>Đang chờ xác nhận thanh toán...</span>
+                    <span><span class="pulse-dot"></span>${isPayos ? "Đang chờ thanh toán tự động (payOS)..." : "Đang chờ xác nhận thanh toán..."}</span>
                     <strong class="mono" id="qrCountdown">15:00</strong>
                 </div>
                 <div style="display:grid; gap:8px;">
-                    <button type="button" class="btn btn-primary btn-block" id="qrConfirmAndCopyBtn">
-                        ✅ Xác nhận đã chuyển khoản &amp; Gửi mã đơn
+                    ${checkoutUrl ? `<a href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">🔗 Mở trang thanh toán payOS</a>` : ""}
+                    <button type="button" class="btn ${checkoutUrl ? "btn-outline" : "btn-primary"} btn-block" id="qrConfirmAndCopyBtn">
+                        ${isPayos ? "📋 Sao chép thông tin đơn (nếu cần hỗ trợ)" : "✅ Xác nhận đã chuyển khoản &amp; Gửi mã đơn"}
                     </button>
                     <div id="qrContactRow" style="display:none; grid-template-columns:${discordUrl && zaloUrl ? "1fr 1fr" : "1fr"}; gap:8px;">
                         ${discordUrl ? `<a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-block">💬 Gửi Discord Admin</a>` : ""}
@@ -564,9 +571,18 @@
                     </div>
                 </div>
                 <p style="font-size:12px; color:var(--text-dim); margin-top:10px; text-align:center;">
-                    Giữ nguyên cửa sổ này — ngay khi ngân hàng báo tiền về hoặc Admin duyệt đơn, Key/Coin sẽ tự cập nhật tức thì!
+                    ${isPayos
+                        ? "Quét mã QR bằng bất kỳ app ngân hàng nào — payOS tự động duyệt trong 3–10 giây, Key/Coin tự cập nhật tức thì!"
+                        : "Giữ nguyên cửa sổ này — ngay khi ngân hàng báo tiền về hoặc Admin duyệt đơn, Key/Coin sẽ tự cập nhật tức thì!"}
                 </p>
             `;
+
+            const qrImgEl = document.getElementById("qrCodeImg");
+            if (qrImgEl && fallbackQrUrl && fallbackQrUrl !== primaryQrUrl) {
+                qrImgEl.addEventListener("error", () => {
+                    if (qrImgEl.src !== fallbackQrUrl) qrImgEl.src = fallbackQrUrl;
+                }, { once: true });
+            }
 
             bodyEl.querySelectorAll("[data-copy]").forEach(btn => {
                 btn.addEventListener("click", () => copyToClipboard(btn.dataset.copy, btn.dataset.label));

@@ -499,7 +499,9 @@
         const desc = document.getElementById("topupRateDesc");
         const rate = Number(CFG.COIN_RATE_VND || 1);
         if (desc) {
-            desc.innerHTML = `Tỷ lệ quy đổi: <strong>1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ</strong>. Quét mã VietQR đúng nội dung rồi bấm Xác nhận &amp; Gửi mã đơn cho Admin duyệt.`;
+            desc.innerHTML = publicConfig?.payos_configured
+                ? `Tỷ lệ quy đổi: <strong>1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ</strong>. Quét mã VietQR qua cổng tự động <strong>payOS</strong> — Coin cộng thẳng vào ví sau 3–10 giây!`
+                : `Tỷ lệ quy đổi: <strong>1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ</strong>. Quét mã VietQR chuyển đúng nội dung để hệ thống tự động cộng Coin.`;
         }
         if (!grid) return;
         const presets = CFG.TOPUP_PRESETS || [50000, 100000, 200000, 500000];
@@ -871,8 +873,8 @@
                         API.QrModal.open({
                             ...ord,
                             title: `${orderTypeLabel(ord.order_type)} (${ord.order_code})`,
-                            qr_url: buildClientQrUrl(ord.amount_vnd, ord.order_code),
-                            bank: publicConfig?.bank || {}
+                            qr_url: ord.qr_url || buildClientQrUrl(ord.amount_vnd, ord.transfer_content || ord.order_code),
+                            bank: (ord.bank && ord.bank.account_no) ? ord.bank : (publicConfig?.bank || {})
                         }, async (_paidOrd, newBal) => {
                             if (currentUser && Number.isFinite(Number(newBal))) {
                                 currentUser.coin_balance = Number(newBal);
@@ -1121,14 +1123,27 @@
         renderTopupPresets();
         bindEvents();
 
-        // Xử lý query ?tab=topup&amount=...&method=card
+        // Xử lý query ?tab=topup&amount=...&method=card&payos=success&order=...
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab");
         const amount = params.get("amount");
         const method = params.get("method");
+        const payosState = params.get("payos");
+        const payosOrder = params.get("order");
         if (amount) setTopupInputAmount(Number(amount));
         if (tab) switchPanelTab(tab);
         if (method === "card") switchTopupSubtab("card");
+
+        if (payosOrder && (payosState === "success" || payosState === "cancel")) {
+            try {
+                const checkRes = await API.request(`/api/orders/${encodeURIComponent(payosOrder)}`, { silentAuthCheck: true });
+                if (checkRes.ok && checkRes.data?.order?.status === "PAID") {
+                    API.showToast("Thanh toán ngân hàng payOS thành công! Dữ liệu đã được cập nhật.", "success");
+                } else if (payosState === "cancel") {
+                    API.showToast("Bạn đã hủy phiên thanh toán payOS.", "info");
+                }
+            } catch (_) {}
+        }
 
         await refreshPanelData();
         // Tải sẵn lịch sử thẻ & bắt đầu polling nếu còn thẻ PENDING
