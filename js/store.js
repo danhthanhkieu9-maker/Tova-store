@@ -27,7 +27,8 @@
     ];
 
     let currentUser = null;
-    let pendingPlanId = null;
+    let pendingAction = null; // { type: "buy", planId } | { type: "panel" }
+    let authCheckDone = false;
 
     function getPlanById(planId) {
         return (CFG.PLANS || []).find(p => p.id === planId) || null;
@@ -65,27 +66,40 @@
         }
 
         grid.innerHTML = (CFG.PLANS || []).map((plan, idx) => {
-            const coinPrice = getPlanPriceCoin(plan);
-            const durationText = plan.days ? `Thời hạn sử dụng ${plan.days} ngày` : "Sử dụng vĩnh viễn không giới hạn";
+            const isTrial = Boolean(plan.is_trial || plan.id === "trial7d" || Number(plan.price_vnd) === 0);
+            const coinPrice = isTrial ? 0 : getPlanPriceCoin(plan);
+            const durationText = isTrial
+                ? "Dùng thử miễn phí 7 ngày (1 tuần)"
+                : (plan.days ? `Thời hạn sử dụng ${plan.days} ngày` : "Sử dụng vĩnh viễn không giới hạn");
             const badgeHtml = plan.badge ? `<span class="plan-badge">${API.escapeHtml(plan.badge)}</span>` : "";
             const revealCls = alreadyVisible ? "reveal-up is-visible" : "reveal-up";
+            const cardTypeCls = isTrial ? "trial-card" : (plan.featured ? "featured" : "");
+            const btnCls = isTrial ? "btn-trial" : (plan.featured ? "btn-primary" : "btn-outline");
+            const featuresHtml = isTrial
+                ? `
+                    <li>Đầy đủ 15 module TovaCore v1.2.4</li>
+                    <li>Mở khóa tải Plugin (.jar) trong Panel</li>
+                    <li>Mỗi tài khoản &amp; IP chỉ nhận 1 lần duy nhất</li>
+                    <li>Tự động biến mất ngay sau 7 ngày, không mua lại</li>
+                `
+                : `
+                    <li>Đầy đủ 15 module TovaCore v1.2.4</li>
+                    <li>Tương thích gốc Paper &amp; Folia 26.3</li>
+                    <li>Cấp Key tự động ngay sau khi thanh toán</li>
+                    <li>${plan.days ? "Gia hạn thêm ngày trực tiếp trong Panel" : "Miễn phí cập nhật, không cần gia hạn"}</li>
+                `;
             return `
-                <article class="plan-card ${plan.featured ? "featured" : ""} ${revealCls}" data-reveal-delay="${idx * 75}">
+                <article class="plan-card ${cardTypeCls} ${revealCls}" data-reveal-delay="${idx * 75}">
                     ${badgeHtml}
                     <div>
                         <h3 class="plan-name">${API.escapeHtml(plan.name)}</h3>
                         <p class="plan-duration">${API.escapeHtml(durationText)}</p>
-                        <div class="plan-price-vnd">${API.formatVnd(plan.price_vnd)}</div>
-                        <div class="plan-price-coin">Hoặc ${API.formatCoin(coinPrice)}</div>
-                        <ul class="plan-features">
-                            <li>Đầy đủ 15 module TovaCore v1.2.4</li>
-                            <li>Tương thích gốc Paper &amp; Folia 26.3</li>
-                            <li>Cấp Key tự động ngay sau khi thanh toán</li>
-                            <li>${plan.days ? "Gia hạn thêm ngày trực tiếp trong Panel" : "Miễn phí cập nhật, không cần gia hạn"}</li>
-                        </ul>
+                        <div class="plan-price-vnd">${isTrial ? "0đ" : API.formatVnd(plan.price_vnd)}</div>
+                        <div class="plan-price-coin">${isTrial ? "0 Coin • Không tốn phí" : `Hoặc ${API.formatCoin(coinPrice)}`}</div>
+                        <ul class="plan-features">${featuresHtml}</ul>
                     </div>
-                    <button type="button" class="btn ${plan.featured ? "btn-primary" : "btn-outline"} btn-block" data-buy-plan="${API.escapeHtml(plan.id)}">
-                        Mua ngay
+                    <button type="button" class="btn ${btnCls} btn-block" data-buy-plan="${API.escapeHtml(plan.id)}">
+                        ${isTrial ? "Nhận Dùng Thử 0đ" : "Mua ngay"}
                     </button>
                 </article>
             `;
@@ -151,17 +165,27 @@
         el.style.display = "block";
     }
 
-    function openAuthModal(mode = "login", planId = null) {
-        pendingPlanId = planId;
+    function openAuthModal(mode = "login", action = null) {
+        pendingAction = action;
         const modal = document.getElementById("authModal");
         const banner = document.getElementById("authPendingBanner");
         const title = document.getElementById("authModalTitle");
-        const plan = planId ? getPlanById(planId) : null;
 
-        if (plan && banner) {
-            title.textContent = "Đăng nhập để mua Key";
-            banner.innerHTML = `Bạn đang chọn <strong>${API.escapeHtml(plan.name)} (${API.formatVnd(plan.price_vnd)})</strong>. Sau khi đăng nhập, hệ thống sẽ tự động mở hộp thoại thanh toán cho gói này.`;
-            banner.style.display = "block";
+        if (action && action.type === "buy") {
+            const plan = getPlanById(action.planId);
+            const isTrial = plan && (plan.is_trial || plan.id === "trial7d" || Number(plan.price_vnd) === 0);
+            title.textContent = isTrial ? "Đăng nhập để nhận Dùng Thử 7 Ngày" : "Đăng nhập trước khi mua Key";
+            if (banner) {
+                const label = plan ? `${API.escapeHtml(plan.name)} (${isTrial ? "0đ" : API.formatVnd(plan.price_vnd)})` : "gói Key";
+                banner.innerHTML = `Bạn đang chọn <strong>${label}</strong>. Vui lòng <strong>đăng nhập hoặc đăng ký tài khoản</strong> trước để hệ thống lưu đúng Key &amp; Coin vào tài khoản của bạn, <strong>tránh mất tiền oan</strong>!`;
+                banner.style.display = "block";
+            }
+        } else if (action && action.type === "panel") {
+            title.textContent = "Đăng nhập để mở Panel Key";
+            if (banner) {
+                banner.innerHTML = `Bạn cần <strong>đăng nhập hoặc đăng ký tài khoản</strong> trước khi truy cập <strong>Panel Quản Lý Key</strong> để tránh mất tiền oan và đồng bộ đúng Key của riêng bạn!`;
+                banner.style.display = "block";
+            }
         } else if (banner) {
             title.textContent = mode === "register" ? "Tạo tài khoản TovaCore" : "Đăng nhập tài khoản";
             banner.style.display = "none";
@@ -177,15 +201,41 @@
         if (modal) modal.classList.remove("open");
     }
 
-    function onAuthCompleted(user) {
+    async function onAuthCompleted(user) {
         currentUser = user;
         closeAuthModal();
         renderNavbar();
 
-        if (pendingPlanId) {
-            const targetPlanId = pendingPlanId;
-            pendingPlanId = null;
-            openCheckoutModal(targetPlanId);
+        // Đồng bộ lại danh sách gói theo tài khoản + IP vừa đăng nhập (ẩn gói dùng thử ngay nếu acc/IP đã dùng)
+        const cfgData = await API.loadPublicConfig(true);
+        renderPricing(true);
+
+        const nextAction = pendingAction;
+        pendingAction = null;
+
+        if (!nextAction) return;
+        if (nextAction.type === "panel") {
+            window.location.href = "./panel.html";
+            return;
+        }
+        if (nextAction.type === "buy") {
+            const plan = getPlanById(nextAction.planId);
+            if (!plan) {
+                if (nextAction.planId === "trial7d" && cfgData?.trial?.eligible === false) {
+                    API.showToast(
+                        cfgData.trial.reason === "IP_ALREADY_USED"
+                            ? "Địa chỉ IP này đã sử dụng gói dùng thử 7 ngày trước đó!"
+                            : "Tài khoản này đã sử dụng gói dùng thử 7 ngày trước đó!",
+                        "error"
+                    );
+                }
+                return;
+            }
+            if (plan.is_trial || plan.id === "trial7d" || Number(plan.price_vnd) === 0) {
+                openTrialCheckoutModal(plan);
+            } else {
+                openCheckoutModal(plan.id);
+            }
         }
     }
 
@@ -195,10 +245,118 @@
         const plan = getPlanById(planId);
         if (!plan) return;
         if (!currentUser) {
-            openAuthModal("login", plan.id);
+            openAuthModal("login", { type: "buy", planId: plan.id });
+            return;
+        }
+        if (plan.is_trial || plan.id === "trial7d" || Number(plan.price_vnd) === 0) {
+            openTrialCheckoutModal(plan);
             return;
         }
         openCheckoutModal(plan.id);
+    }
+
+    function openTrialCheckoutModal(plan) {
+        if (!plan || !currentUser) {
+            openAuthModal("login", { type: "buy", planId: "trial7d" });
+            return;
+        }
+        const body = document.getElementById("checkoutModalBody");
+        const title = document.getElementById("checkoutModalTitle");
+        title.textContent = `Nhận ${plan.name}`;
+
+        body.innerHTML = `
+            <div class="bank-info-list" style="margin-bottom: 14px;">
+                <div class="bank-row">
+                    <span class="bank-row-label">Sản phẩm</span>
+                    <span class="bank-row-val">TovaCore v1.2.4 (${API.escapeHtml(plan.name)})</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Chi phí</span>
+                    <span class="bank-row-val mono" style="color:#059669;">0đ / 0 Coin (Miễn phí)</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Thời hạn sử dụng</span>
+                    <span class="bank-row-val">Đúng 7 ngày (1 tuần)</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Tài khoản nhận Key</span>
+                    <span class="bank-row-val">${API.escapeHtml(currentUser.username)}</span>
+                </div>
+            </div>
+            <div class="alert-box alert-warn" style="margin-bottom: 16px;">
+                <strong>Lưu ý gói dùng thử:</strong> Mỗi tài khoản &amp; địa chỉ IP chỉ được kích hoạt <strong>1 lần duy nhất</strong>. Hết đúng 7 ngày, Key dùng thử sẽ <strong>tự động biến mất ngay lập tức</strong> và không thể nhận lại gói dùng thử.
+            </div>
+            <button type="button" class="btn btn-trial btn-block btn-lg" id="btnConfirmTrialClaim">
+                Kích hoạt Dùng Thử 7 Ngày (0đ)
+            </button>
+        `;
+
+        const claimBtn = document.getElementById("btnConfirmTrialClaim");
+        if (claimBtn) {
+            claimBtn.addEventListener("click", () => executeTrialClaim(plan, claimBtn));
+        }
+        document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    async function executeTrialClaim(plan, btn) {
+        if (!currentUser) {
+            closeCheckoutModal();
+            openAuthModal("login", { type: "buy", planId: "trial7d" });
+            return;
+        }
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Đang kích hoạt Key dùng thử...";
+
+        try {
+            const res = await API.request("/purchase/trial", { method: "POST" });
+            if (!res.ok || !res.data?.success) {
+                API.showToast(res.data?.message || "Không thể nhận gói dùng thử lúc này!", "error");
+                if (res.status === 403) {
+                    await API.loadPublicConfig(true);
+                    renderPricing(true);
+                    closeCheckoutModal();
+                }
+                return;
+            }
+
+            // Ẩn ngay gói dùng thử khỏi trang cửa hàng sau khi đã nhận
+            await API.loadPublicConfig(true);
+            renderPricing(true);
+            API.showToast("Kích hoạt Gói Dùng Thử 7 Ngày thành công!", "success");
+
+            const issuedKey = res.data.key?.license_key || "";
+            const body = document.getElementById("checkoutModalBody");
+            body.innerHTML = `
+                <div style="text-align:center; padding: 10px 4px;">
+                    <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
+                    <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Nhận Key Dùng Thử thành công!</h3>
+                    <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
+                        Key <strong>Dùng Thử 7 Ngày (0đ)</strong> đã được kích hoạt trong Panel của bạn và sẽ tự động biến mất sau 7 ngày.
+                    </p>
+                    <div class="key-secret-box" style="margin-bottom:16px;">
+                        <span class="key-code-text">${API.escapeHtml(issuedKey)}</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="copyTrialKeyBtn">Copy Key</button>
+                    </div>
+                    <div style="display:grid; gap:10px;">
+                        <button type="button" class="btn btn-primary btn-block" id="downloadAfterTrialBtn">
+                            ${API.icon("download")} Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
+                        </button>
+                        <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
+                    </div>
+                </div>
+            `;
+            document.getElementById("copyTrialKeyBtn")?.addEventListener("click", () => API.copyToClipboard(issuedKey, "Mã Key"));
+            const dlBtn = document.getElementById("downloadAfterTrialBtn");
+            if (dlBtn) dlBtn.addEventListener("click", () => API.downloadPlugin(dlBtn));
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi nhận gói dùng thử!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
     }
 
     function closeCheckoutModal() {
@@ -401,6 +559,16 @@
     // ==================== BIND EVENTS & INIT ====================
 
     function bindStaticEvents() {
+        // Chặn bấm vào Panel Khách Hàng / Quản Lý Key khi chưa đăng nhập -> hiện ngay hộp thoại Đăng nhập/Đăng ký
+        document.querySelectorAll('[data-require-auth="panel"]').forEach(link => {
+            link.addEventListener("click", (e) => {
+                if (!currentUser) {
+                    e.preventDefault();
+                    openAuthModal("login", { type: "panel" });
+                }
+            });
+        });
+
         document.getElementById("authModalCloseBtn")?.addEventListener("click", closeAuthModal);
         document.getElementById("authModal")?.addEventListener("click", (e) => {
             if (e.target.id === "authModal") closeAuthModal();
@@ -501,13 +669,23 @@
         renderPricing(true);
 
         currentUser = await API.getMe();
+        authCheckDone = true;
         renderNavbar();
 
-        // Tự động mở lại đúng gói nếu quay về từ auth.html?buy=<planId>
+        // Đồng bộ lại gói dùng thử nếu user đang đăng nhập đã nhận trial rồi
+        if (currentUser && currentUser.trial_eligible === false) {
+            await API.loadPublicConfig(true);
+            renderPricing(true);
+        }
+
+        // Tự động mở lại đúng gói hoặc yêu cầu đăng nhập vào Panel nếu quay về từ query
         const params = new URLSearchParams(window.location.search);
         const buyPlan = params.get("buy");
+        const needAuth = params.get("need_auth");
         if (buyPlan && getPlanById(buyPlan)) {
             handleBuyClick(buyPlan);
+        } else if (needAuth === "panel" && !currentUser) {
+            openAuthModal("login", { type: "panel" });
         }
     }
 

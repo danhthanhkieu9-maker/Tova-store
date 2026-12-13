@@ -7,6 +7,7 @@
  */
 (function () {
     const CFG = window.TOVACORE_CONFIG;
+    const BASE_PLAN_META = Object.fromEntries((CFG.PLANS || []).map(p => [p.id, { ...p }]));
     const TOKEN_STORAGE_KEY = "tovacore_store_session_token";
     let publicConfigCache = null;
     let cachedUser = null;
@@ -258,7 +259,7 @@
             } else if (res.status === 401 && path !== "/api/auth/login" && path !== "/api/auth/register" && path !== "/api/auth/google") {
                 clearSession();
                 if (!options.silentAuthCheck && /panel\.html$/i.test(window.location.pathname)) {
-                    window.location.href = "./index.html";
+                    window.location.href = "./index.html?need_auth=panel";
                 }
             }
 
@@ -280,15 +281,14 @@
         }
     }
 
-    async function loadPublicConfig() {
-        if (publicConfigCache) return publicConfigCache;
+    async function loadPublicConfig(forceRefresh = false) {
+        if (publicConfigCache && !forceRefresh) return publicConfigCache;
         try {
             const res = await request("/api/config", { silentAuthCheck: true });
             if (res.ok && res.data && res.data.success) {
                 publicConfigCache = res.data;
                 if (Array.isArray(res.data.plans) && res.data.plans.length) {
-                    const localDesc = Object.fromEntries(CFG.PLANS.map(p => [p.id, p]));
-                    CFG.PLANS = res.data.plans.map(p => ({ ...(localDesc[p.id] || {}), ...p }));
+                    CFG.PLANS = res.data.plans.map(p => ({ ...(BASE_PLAN_META[p.id] || {}), ...p }));
                 }
                 if (Array.isArray(res.data.renew_plans) && res.data.renew_plans.length) {
                     CFG.RENEW_PLANS = res.data.renew_plans;
@@ -302,9 +302,10 @@
                 return publicConfigCache;
             }
         } catch (_) {}
-        return {
+        return publicConfigCache || {
             coin_rate_vnd: CFG.COIN_RATE_VND,
             google_client_id: "",
+            trial: { enabled: true, eligible: true, reason: null },
             bank: getBankInfo(),
             plugin: CFG.PLUGIN,
             plans: CFG.PLANS,

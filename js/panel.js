@@ -19,6 +19,7 @@
     let cardHistory = [];
     let cardPollTimer = null;
     let cardPollCount = 0;
+    let trialExpiryTimer = null;
     const revealedKeys = new Set();
 
     const DEFAULT_CARD_TELCOS = ["VIETTEL", "VINAPHONE", "MOBIFONE", "ZING", "GATE", "GARENA"];
@@ -267,6 +268,33 @@
             });
         });
         API.ScrollReveal?.observe(container);
+        scheduleTrialExpiryWatch();
+    }
+
+    // Tự động xóa thẻ Key Dùng Thử 7 Ngày khỏi giao diện NGAY TỨC THÌ khi đếm ngược chạm mốc hết hạn
+    function scheduleTrialExpiryWatch() {
+        if (trialExpiryTimer) {
+            clearTimeout(trialExpiryTimer);
+            trialExpiryTimer = null;
+        }
+        const now = Date.now();
+        let soonestMs = null;
+        for (const k of userKeys) {
+            if (!k.is_trial || !k.expires_at) continue;
+            const expMs = Date.parse(k.expires_at);
+            if (!Number.isFinite(expMs)) continue;
+            const rem = expMs - now;
+            if (rem <= 0) {
+                refreshPanelData();
+                return;
+            }
+            if (soonestMs === null || rem < soonestMs) soonestMs = rem;
+        }
+        if (soonestMs !== null) {
+            // Giới hạn tối đa 60 phút mỗi lần đặt timer để tránh tràn 32-bit setTimeout
+            const waitMs = Math.min(soonestMs + 1000, 60 * 60 * 1000);
+            trialExpiryTimer = setTimeout(() => refreshPanelData(), waitMs);
+        }
     }
 
     // ==================== MODAL GIA HẠN KEY ====================
@@ -1119,7 +1147,7 @@
 
         if (!currentUser) {
             API.clearSession();
-            window.location.href = "./index.html";
+            window.location.href = "./index.html?need_auth=panel";
             return;
         }
 

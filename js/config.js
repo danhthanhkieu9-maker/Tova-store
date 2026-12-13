@@ -38,6 +38,17 @@ window.TOVACORE_CONFIG = {
 
     PLANS: [
         {
+            id: "trial7d",
+            name: "Gói Dùng Thử 7 Ngày",
+            days: 7,
+            price_vnd: 0,
+            price_coin: 0,
+            badge: "Miễn phí 0đ",
+            featured: false,
+            is_trial: true,
+            desc: "Trải nghiệm trọn bộ TovaCore 1 tuần miễn phí (1 lần duy nhất mỗi tài khoản & IP)."
+        },
+        {
             id: "30d",
             name: "Gói 30 ngày",
             days: 30,
