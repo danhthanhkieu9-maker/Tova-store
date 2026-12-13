@@ -17,8 +17,8 @@ window.TOVACORE_CONFIG = {
     BANK_ACCOUNT_NO: "0123456789",
     BANK_ACCOUNT_NAME: "TOVACORE ADMIN",
 
-    // Link Discord / Zalo Admin để khách gửi mã đơn cho Admin duyệt nhanh
-    ADMIN_DISCORD_URL: "https://discord.gg/tovacore",
+    // Link Discord / Zalo Admin để khách liên hệ hỗ trợ nhanh
+    ADMIN_DISCORD_URL: "https://discord.gg/ngQRYNXwm2",
     ADMIN_ZALO_URL: "https://zalo.me/0123456789",
 
     // Tỷ lệ quy đổi Coin & chu kỳ kiểm tra trạng thái thanh toán
