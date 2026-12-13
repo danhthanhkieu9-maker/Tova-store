@@ -646,7 +646,7 @@
                 if (remSec <= 0) {
                     this.stopTimers();
                     const bar = document.getElementById("qrPollBar");
-                    if (bar) bar.innerHTML = `<span style="color:#FCA5A5;">Đơn thanh toán đã hết hạn (15 phút). Vui lòng tạo đơn mới.</span>`;
+                    if (bar) bar.innerHTML = `<span style="color:#DC2626;">Đơn thanh toán đã hết hạn (15 phút). Vui lòng tạo đơn mới.</span>`;
                 }
             };
             updateCd();
@@ -667,7 +667,7 @@
                     } else if (o.status === "EXPIRED") {
                         this.stopTimers();
                         const bar = document.getElementById("qrPollBar");
-                        if (bar) bar.innerHTML = `<span style="color:#FCA5A5;">Đơn hàng đã hết hạn. Vui lòng tạo lại đơn mới.</span>`;
+                        if (bar) bar.innerHTML = `<span style="color:#DC2626;">Đơn hàng đã hết hạn. Vui lòng tạo lại đơn mới.</span>`;
                     }
                 } catch (_) {}
             };
@@ -706,7 +706,7 @@
             bodyEl.innerHTML = `
                 <div style="text-align:center; padding:12px 6px;">
                     <div class="success-icon-circle">${icon("checkCircle", "tova-ico-xl")}</div>
-                    <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Thanh toán thành công!</h3>
+                    <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Thanh toán thành công!</h3>
                     <p style="font-size:13.5px; color:var(--text-muted);">Mã đơn <span class="mono">${escapeHtml(order.order_code)}</span> đã được duyệt và cập nhật ngay lập tức.</p>
                     ${extraHtml}
                 </div>

@@ -207,7 +207,7 @@
             const remaining = API.formatRemainingVN(item.expires_at, item.is_lifetime);
 
             const renewActionHtml = item.is_lifetime
-                ? `<div style="font-size:12.5px; color:#6EE7B7; font-weight:600; text-align:center; padding:8px; border-radius:10px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.28);">✦ Gói Vĩnh Viễn — Không cần gia hạn</div>`
+                ? `<div style="font-size:12.5px; color:#059669; font-weight:700; text-align:center; padding:8px; border-radius:10px; background:#ECFDF5; border:1px solid #A7F3D0;">✦ Gói Vĩnh Viễn — Không cần gia hạn</div>`
                 : `<button type="button" class="btn btn-primary btn-block" data-renew-key="${API.escapeHtml(item.license_key)}">Gia hạn Key</button>`;
 
             return `
@@ -830,16 +830,16 @@
     function orderStatusBadge(order) {
         const st = order.status;
         if (st === "PAID") {
-            return `<span class="plan-chip" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.4); color:#6EE7B7;">Đã thanh toán</span>`;
+            return `<span class="plan-chip" style="background:#ECFDF5; border-color:#A7F3D0; color:#059669;">Đã thanh toán</span>`;
         }
         if (st === "SUBMITTED") {
-            return `<span class="plan-chip" style="background:rgba(255,208,0,0.14); border-color:rgba(255,208,0,0.42); color:#FDE68A;">Chờ Admin duyệt</span>`;
+            return `<span class="plan-chip" style="background:#FFFBEB; border-color:#FDE68A; color:#B45309;">Chờ Admin duyệt</span>`;
         }
         const stillOpen = st === "PENDING" && Date.parse(order.expires_at) > Date.now();
         if (stillOpen) {
             return `<span class="plan-chip">Đang chờ chuyển khoản</span>`;
         }
-        return `<span class="plan-chip" style="background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.15); color:var(--text-dim);">Hết hạn</span>`;
+        return `<span class="plan-chip" style="background:#F1F5F9; border-color:#E2E8F0; color:var(--text-dim);">Hết hạn</span>`;
     }
 
     function renderHistory() {

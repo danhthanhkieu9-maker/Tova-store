@@ -332,7 +332,7 @@
             body.innerHTML = `
                 <div style="text-align:center; padding: 10px 4px;">
                     <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
-                    <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Mua Key thành công!</h3>
+                    <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Mua Key thành công!</h3>
                     <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
                         Gói <strong>${API.escapeHtml(plan.name)}</strong> đã được thêm vào Panel Khách hàng của bạn.
                     </p>
