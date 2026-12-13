@@ -1,7 +1,7 @@
 /**
  * ==============================================================================
  * Cấu hình trung tâm TovaCore Store — Đồng bộ 100% với Admin Panel & Cloudflare D1
- * Chạy mượt trên https://store.topmc.asia/ và https://danhthanhkieu9-maker.github.io/Tova-store/
+ * Chạy mượt trên https://store.tovasmp.net/ và https://danhthanhkieu9-maker.github.io/Tova-store/
  * TUYỆT ĐỐI KHÔNG đặt secret, partner_key hay mật khẩu trong tệp công khai này.
  * ==============================================================================
  */
