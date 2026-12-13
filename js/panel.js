@@ -70,6 +70,7 @@
         document.querySelectorAll(".topup-subpanel").forEach(sec => {
             sec.classList.toggle("active", sec.id === `subtab-${valid}`);
         });
+        API.ScrollReveal?.observe(document.getElementById(`subtab-${valid}`) || document);
         if (valid === "card") {
             if (!cardFeesList.length) loadCardFees(false);
             refreshCardHistory();
@@ -84,6 +85,7 @@
         document.querySelectorAll(".tab-panel").forEach(sec => {
             sec.classList.toggle("active", sec.id === `tab-${valid}`);
         });
+        API.ScrollReveal?.observe(document.getElementById(`tab-${valid}`) || document);
     }
 
     // ==================== TAB 1: TẢI PLUGIN & DANH SÁCH KEY ====================
@@ -176,25 +178,29 @@
         }
     }
 
-    function renderKeys() {
+    function renderKeys(skipAnimation = false) {
         renderPluginDownloadCard();
         const container = document.getElementById("keysContainer");
         const badge = document.getElementById("keyCountBadge");
         if (badge) badge.textContent = String(userKeys.length);
         if (!container) return;
 
+        const alreadyRevealed = skipAnimation || Boolean(container.querySelector(".key-card.is-visible"));
+        const cardRevealCls = alreadyRevealed ? "reveal-up is-visible" : "reveal-up";
+
         if (!userKeys.length) {
             container.innerHTML = `
-                <div class="empty-state">
+                <div class="empty-state reveal-up">
                     <h3>Bạn chưa sở hữu mã Key TovaCore nào</h3>
                     <p>Chọn gói Key phù hợp để kích hoạt trọn bộ 15 module TovaCore v1.2.4 ngay lập tức.</p>
                     <a href="./index.html#pricing" class="btn btn-primary">Đi tới Cửa hàng chọn gói</a>
                 </div>
             `;
+            API.ScrollReveal?.observe(container);
             return;
         }
 
-        container.innerHTML = `<div class="keys-grid">${userKeys.map(item => {
+        container.innerHTML = `<div class="keys-grid">${userKeys.map((item, idx) => {
             const isRevealed = revealedKeys.has(item.license_key);
             const displayKey = isRevealed ? item.license_key : API.maskLicenseKey(item.license_key);
             const expiryDateText = item.is_lifetime ? "Vĩnh viễn" : API.formatDateTimeVN(item.expires_at);
@@ -205,7 +211,7 @@
                 : `<button type="button" class="btn btn-primary btn-block" data-renew-key="${API.escapeHtml(item.license_key)}">Gia hạn Key</button>`;
 
             return `
-                <article class="key-card">
+                <article class="key-card ${cardRevealCls}" data-reveal-delay="${(idx % 3) * 70}">
                     <div class="key-card-top">
                         <div class="product-tag">${API.icon("flame")} ${API.escapeHtml(item.product || "TovaCore Plugin")}</div>
                         <span class="plan-chip">${API.escapeHtml(item.plan_name || "TovaCore")}</span>
@@ -244,7 +250,7 @@
                 const k = btn.dataset.toggleKey;
                 if (revealedKeys.has(k)) revealedKeys.delete(k);
                 else revealedKeys.add(k);
-                renderKeys();
+                renderKeys(true);
             });
         });
 
@@ -260,6 +266,7 @@
                 if (found) openRenewModal(found);
             });
         });
+        API.ScrollReveal?.observe(container);
     }
 
     // ==================== MODAL GIA HẠN KEY ====================
@@ -1118,6 +1125,7 @@
 
         document.getElementById("panelLoading").style.display = "none";
         document.getElementById("panelContent").style.display = "block";
+        API.ScrollReveal?.observe(document.getElementById("panelContent"));
 
         updateWalletDisplay();
         renderTopupPresets();

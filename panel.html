@@ -44,7 +44,7 @@
         <!-- Nội dung Panel Khách Hàng -->
         <div id="panelContent" style="display: none;">
             <!-- Header Thông tin cá nhân + Ví Coin -->
-            <section class="panel-header-card">
+            <section class="panel-header-card reveal-up">
                 <div class="panel-user-wrap">
                     <img id="userAvatarImg" class="user-avatar-img" src="" alt="Avatar" style="display: none;">
                     <div class="panel-user-info">
@@ -63,7 +63,7 @@
             </section>
 
             <!-- Điều hướng Tab -->
-            <div class="panel-tabs" role="tablist">
+            <div class="panel-tabs reveal-up" data-reveal-delay="60" role="tablist">
                 <button type="button" class="tab-btn active" data-panel-tab="keys" role="tab">
                     <svg class="tova-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
                     <span>Key của tôi (<span id="keyCountBadge">0</span>)</span>
@@ -99,7 +99,7 @@
 
                 <!-- SUBTAB 2A: CHUYỂN KHOẢN BANK (VIETQR) -->
                 <div class="topup-subpanel active" id="subtab-bank">
-                    <div class="topup-card">
+                    <div class="topup-card reveal-up">
                         <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 6px;">Nạp Coin Qua Ngân Hàng (VietQR)</h2>
                         <p style="font-size: 13.5px; color: var(--text-muted);" id="topupRateDesc">
                             Tỷ lệ quy đổi: <strong>1 VNĐ = 1 Coin</strong>. Quét mã VietQR chuyển đúng nội dung rồi bấm Xác nhận &amp; Gửi mã đơn cho Admin duyệt.
@@ -128,7 +128,7 @@
                 <!-- SUBTAB 2B: NẠP THẺ CÀO TỰ ĐỘNG CARD2K -->
                 <div class="topup-subpanel" id="subtab-card">
                     <div class="card-topup-layout">
-                        <div class="card-form-panel">
+                        <div class="card-form-panel reveal-up">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
                                 <h2 style="font-size: 19px; font-weight: 800;">Nạp Thẻ Cào Tự Động</h2>
                                 <button type="button" class="btn btn-outline btn-sm" id="reloadCardFeesBtn">↻ Tải phí</button>
@@ -185,7 +185,7 @@
                             </form>
                         </div>
 
-                        <div class="card-history-panel">
+                        <div class="card-history-panel reveal-up" data-reveal-delay="90">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
                                 <div>
                                     <h3 style="font-size: 17px; font-weight: 800;">Lịch sử nạp thẻ (20 gần nhất)</h3>

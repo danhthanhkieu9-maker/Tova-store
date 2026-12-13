@@ -44,30 +44,33 @@
     function renderModules() {
         const grid = document.getElementById("modulesGrid");
         if (!grid) return;
-        grid.innerHTML = TOVACORE_MODULES.map(m => `
-            <article class="module-card">
+        grid.innerHTML = TOVACORE_MODULES.map((m, idx) => `
+            <article class="module-card reveal-up" data-reveal-delay="${(idx % 4) * 55}">
                 <div class="module-icon">${API.icon(m.icon, "tova-ico-lg")}</div>
                 <h3>${API.escapeHtml(m.name)}</h3>
                 <p>${API.escapeHtml(m.desc)}</p>
             </article>
         `).join("");
+        API.ScrollReveal?.observe(grid);
     }
 
-    function renderPricing() {
+    function renderPricing(preserveVisible = false) {
         const grid = document.getElementById("pricingGrid");
         if (!grid) return;
+        const alreadyVisible = preserveVisible && grid.querySelector(".plan-card.is-visible");
         const rate = Number(CFG.COIN_RATE_VND || 1);
         const rateNote = document.getElementById("pricingRateNote");
         if (rateNote) {
             rateNote.innerHTML = `Hỗ trợ thanh toán linh hoạt bằng <strong>Ví Coin</strong> (1 Coin = ${rate.toLocaleString("vi-VN")} VNĐ) hoặc <strong>Mua nhanh bằng Bank VietQR</strong> không cần nạp trước.`;
         }
 
-        grid.innerHTML = (CFG.PLANS || []).map(plan => {
+        grid.innerHTML = (CFG.PLANS || []).map((plan, idx) => {
             const coinPrice = getPlanPriceCoin(plan);
             const durationText = plan.days ? `Thời hạn sử dụng ${plan.days} ngày` : "Sử dụng vĩnh viễn không giới hạn";
             const badgeHtml = plan.badge ? `<span class="plan-badge">${API.escapeHtml(plan.badge)}</span>` : "";
+            const revealCls = alreadyVisible ? "reveal-up is-visible" : "reveal-up";
             return `
-                <article class="plan-card ${plan.featured ? "featured" : ""}">
+                <article class="plan-card ${plan.featured ? "featured" : ""} ${revealCls}" data-reveal-delay="${idx * 75}">
                     ${badgeHtml}
                     <div>
                         <h3 class="plan-name">${API.escapeHtml(plan.name)}</h3>
@@ -91,6 +94,7 @@
         grid.querySelectorAll("[data-buy-plan]").forEach(btn => {
             btn.addEventListener("click", () => handleBuyClick(btn.dataset.buyPlan));
         });
+        API.ScrollReveal?.observe(grid);
     }
 
     function renderNavbar() {
@@ -483,7 +487,7 @@
 
     async function init() {
         renderModules();
-        renderPricing();
+        renderPricing(true);
         bindStaticEvents();
 
         await API.loadPublicConfig();
@@ -494,7 +498,7 @@
                 pill.innerHTML = `${API.icon("flame")} ${API.escapeHtml(CFG.PLUGIN.name || "TovaCore")} v${API.escapeHtml(CFG.PLUGIN.version)} • ${API.escapeHtml(CFG.PLUGIN.mc_version || "Paper & Folia 26.3")}`;
             }
         }
-        renderPricing();
+        renderPricing(true);
 
         currentUser = await API.getMe();
         renderNavbar();

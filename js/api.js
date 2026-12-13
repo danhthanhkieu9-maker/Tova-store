@@ -718,6 +718,64 @@
         }
     };
 
+    // ==================== SCROLL REVEAL (HIỆN TỪ DƯỚI LÊN KHI CUỘN) ====================
+
+    const ScrollReveal = {
+        observer: null,
+
+        revealElement(el) {
+            if (!el || el.classList.contains("is-visible")) return;
+            const delayMs = Number(el.dataset.revealDelay || 0);
+            if (delayMs > 0) {
+                el.style.transitionDelay = `${delayMs}ms`;
+            }
+            el.classList.add("is-visible");
+            const clearDelay = () => {
+                el.style.transitionDelay = "";
+            };
+            el.addEventListener("transitionend", clearDelay, { once: true });
+            setTimeout(clearDelay, delayMs + 800);
+        },
+
+        ensureObserver() {
+            if (this.observer) return this.observer;
+            if (typeof IntersectionObserver === "undefined") return null;
+            this.observer = new IntersectionObserver((entries) => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting) {
+                        this.revealElement(entry.target);
+                        this.observer.unobserve(entry.target);
+                    }
+                }
+            }, {
+                threshold: 0.08,
+                rootMargin: "0px 0px -32px 0px"
+            });
+            return this.observer;
+        },
+
+        observe(root = document) {
+            const container = root && typeof root.querySelectorAll === "function" ? root : document;
+            const nodes = Array.from(container.querySelectorAll(".reveal-up:not(.is-visible)"));
+            if (!nodes.length) return;
+
+            const obs = this.ensureObserver();
+            if (!obs) {
+                nodes.forEach(el => this.revealElement(el));
+                return;
+            }
+            nodes.forEach(el => {
+                if (el.dataset.revealBound === "1") return;
+                el.dataset.revealBound = "1";
+                obs.observe(el);
+            });
+        }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        ScrollReveal.observe(document);
+    });
+
     window.TovaStore = {
         request,
         loadPublicConfig,
@@ -726,6 +784,7 @@
         setStoredToken,
         clearSession,
         GoogleAuth,
+        ScrollReveal,
         downloadPlugin,
         getBankInfo,
         buildVietQrUrl,
