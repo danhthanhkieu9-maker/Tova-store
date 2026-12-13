@@ -9,21 +9,21 @@
     const API = window.TovaStore;
 
     const TOVACORE_MODULES = [
-        { icon: "🏛️", name: "AH (Auction House)", desc: "Chợ đấu giá vật phẩm đa luồng tối ưu Folia, hỗ trợ lọc danh mục và tìm kiếm tức thì." },
-        { icon: "📦", name: "Order", desc: "Hệ thống đặt thu mua vật phẩm (Buy Order) giúp thị trường SMP tự vận hành sôi động." },
-        { icon: "💰", name: "Economy", desc: "Hệ thống tiền tệ lõi siêu nhẹ, tương thích hoàn toàn với Vault và VaultUnlocked." },
-        { icon: "🛒", name: "Shop", desc: "Cửa hàng GUI nhiều danh mục, cấu hình giá mua/bán theo stack cực kỳ linh hoạt." },
-        { icon: "🪙", name: "CoinShop", desc: "Cửa hàng tiêu điểm Coin riêng biệt phục vụ hệ thống ưu đãi và vật phẩm đặc biệt." },
-        { icon: "📋", name: "TovaMenu", desc: "Trình dựng Menu GUI tùy chỉnh hỗ trợ PlaceholderAPI và chạy lệnh tương tác mượt." },
-        { icon: "🔔", name: "AntiLogs Discord", desc: "Phát hiện hành vi bất thường và đẩy cảnh báo chi tiết trực tiếp về Discord Webhook." },
-        { icon: "🛡️", name: "AntiDupe", desc: "Lớp phòng thủ chặn các lỗi nhân bản vật phẩm rương, shulker và chunk trên Folia." },
-        { icon: "🧭", name: "Spawn", desc: "Quản lý điểm hồi sinh trung tâm, hỗ trợ đếm ngược dịch chuyển an toàn chống combat." },
-        { icon: "🌍", name: "RTP", desc: "Dịch chuyển ngẫu nhiên (Random Teleport) bất đồng bộ giữ ổn định TPS khi đông người." },
-        { icon: "🔧", name: "Maintenance", desc: "Bật/tắt chế độ bảo trì máy chủ tức thì kèm danh sách cho phép và thông báo riêng." },
-        { icon: "✨", name: "MOTD", desc: "Hiển thị MOTD màu Hex/Gradient bắt mắt, tùy chỉnh theo trạng thái hoạt động máy chủ." },
-        { icon: "⚔️", name: "SpearSwap", desc: "Tinh chỉnh cơ chế PvP đổi vũ khí mượt mà, cân bằng trải nghiệm giao tranh." },
-        { icon: "🟣", name: "PearlCooldown", desc: "Kiểm soát thời gian hồi Ender Pearl chống spam và lợi dụng lỗi kẹt địa hình." },
-        { icon: "🎉", name: "TovaJoin", desc: "Tùy biến thông báo vào/thoát game, title chào mừng và hiệu ứng âm thanh sinh động." }
+        { icon: "gavel", name: "AH (Auction House)", desc: "Chợ đấu giá vật phẩm đa luồng tối ưu Folia, hỗ trợ lọc danh mục và tìm kiếm tức thì." },
+        { icon: "box", name: "Order", desc: "Hệ thống đặt thu mua vật phẩm (Buy Order) giúp thị trường SMP tự vận hành sôi động." },
+        { icon: "wallet", name: "Economy", desc: "Hệ thống tiền tệ lõi siêu nhẹ, tương thích hoàn toàn với Vault và VaultUnlocked." },
+        { icon: "cart", name: "Shop", desc: "Cửa hàng GUI nhiều danh mục, cấu hình giá mua/bán theo stack cực kỳ linh hoạt." },
+        { icon: "coin", name: "CoinShop", desc: "Cửa hàng tiêu điểm Coin riêng biệt phục vụ hệ thống ưu đãi và vật phẩm đặc biệt." },
+        { icon: "list", name: "TovaMenu", desc: "Trình dựng Menu GUI tùy chỉnh hỗ trợ PlaceholderAPI và chạy lệnh tương tác mượt." },
+        { icon: "bell", name: "AntiLogs Discord", desc: "Phát hiện hành vi bất thường và đẩy cảnh báo chi tiết trực tiếp về Discord Webhook." },
+        { icon: "shield", name: "AntiDupe", desc: "Lớp phòng thủ chặn các lỗi nhân bản vật phẩm rương, shulker và chunk trên Folia." },
+        { icon: "compass", name: "Spawn", desc: "Quản lý điểm hồi sinh trung tâm, hỗ trợ đếm ngược dịch chuyển an toàn chống combat." },
+        { icon: "globe", name: "RTP", desc: "Dịch chuyển ngẫu nhiên (Random Teleport) bất đồng bộ giữ ổn định TPS khi đông người." },
+        { icon: "wrench", name: "Maintenance", desc: "Bật/tắt chế độ bảo trì máy chủ tức thì kèm danh sách cho phép và thông báo riêng." },
+        { icon: "sparkle", name: "MOTD", desc: "Hiển thị MOTD màu Hex/Gradient bắt mắt, tùy chỉnh theo trạng thái hoạt động máy chủ." },
+        { icon: "swords", name: "SpearSwap", desc: "Tinh chỉnh cơ chế PvP đổi vũ khí mượt mà, cân bằng trải nghiệm giao tranh." },
+        { icon: "orb", name: "PearlCooldown", desc: "Kiểm soát thời gian hồi Ender Pearl chống spam và lợi dụng lỗi kẹt địa hình." },
+        { icon: "join", name: "TovaJoin", desc: "Tùy biến thông báo vào/thoát game, title chào mừng và hiệu ứng âm thanh sinh động." }
     ];
 
     let currentUser = null;
@@ -46,7 +46,7 @@
         if (!grid) return;
         grid.innerHTML = TOVACORE_MODULES.map(m => `
             <article class="module-card">
-                <div class="module-icon">${m.icon}</div>
+                <div class="module-icon">${API.icon(m.icon, "tova-ico-lg")}</div>
                 <h3>${API.escapeHtml(m.name)}</h3>
                 <p>${API.escapeHtml(m.desc)}</p>
             </article>
@@ -109,7 +109,7 @@
 
         actions.innerHTML = `
             <a href="./panel.html?tab=topup" class="coin-pill" title="Nạp thêm Coin">
-                🪙 <span class="mono">${Number(currentUser.coin_balance || 0).toLocaleString("vi-VN")}</span> Coin
+                ${API.icon("coin")} <span class="mono">${Number(currentUser.coin_balance || 0).toLocaleString("vi-VN")}</span> Coin
             </a>
             <a href="./panel.html" class="btn btn-primary btn-sm">Panel Key</a>
             <button type="button" class="btn btn-ghost btn-sm" id="navLogoutBtn">Đăng xuất</button>
@@ -259,7 +259,7 @@
 
             <div class="pay-method-card">
                 <div class="pay-method-head">
-                    <h3>🪙 1. Thanh toán bằng Ví Coin</h3>
+                    <h3>${API.icon("coin")} 1. Thanh toán bằng Ví Coin</h3>
                     <span class="plan-chip">${API.formatCoin(costCoin)}</span>
                 </div>
                 <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
@@ -270,7 +270,7 @@
 
             <div class="pay-method-card" style="margin-bottom: 0;">
                 <div class="pay-method-head">
-                    <h3>🏦 2. Mua nhanh bằng Bank (VietQR)</h3>
+                    <h3>${API.icon("bank")} 2. Mua nhanh bằng Bank (VietQR)</h3>
                     <span class="plan-chip">${API.formatVnd(plan.price_vnd)}</span>
                 </div>
                 <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
@@ -327,7 +327,7 @@
             const body = document.getElementById("checkoutModalBody");
             body.innerHTML = `
                 <div style="text-align:center; padding: 10px 4px;">
-                    <div style="font-size:48px; margin-bottom:10px;">🎉</div>
+                    <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
                     <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Mua Key thành công!</h3>
                     <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
                         Gói <strong>${API.escapeHtml(plan.name)}</strong> đã được thêm vào Panel Khách hàng của bạn.
@@ -341,7 +341,7 @@
                     </p>
                     <div style="display:grid; gap:10px;">
                         <button type="button" class="btn btn-primary btn-block" id="downloadAfterBuyBtn">
-                            ⬇️ Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
+                            ${API.icon("download")} Tải Plugin ${API.escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}
                         </button>
                         <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
                     </div>
@@ -491,7 +491,7 @@
         if (CFG.PLUGIN && CFG.PLUGIN.version) {
             const pill = document.getElementById("heroVersionPill");
             if (pill) {
-                pill.textContent = `🔥 ${CFG.PLUGIN.name || "TovaCore"} v${CFG.PLUGIN.version} • ${CFG.PLUGIN.mc_version || "Paper & Folia 26.3"}`;
+                pill.innerHTML = `${API.icon("flame")} ${API.escapeHtml(CFG.PLUGIN.name || "TovaCore")} v${API.escapeHtml(CFG.PLUGIN.version)} • ${API.escapeHtml(CFG.PLUGIN.mc_version || "Paper & Folia 26.3")}`;
             }
         }
         renderPricing();

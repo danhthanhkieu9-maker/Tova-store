@@ -108,7 +108,7 @@
                 <section class="download-card locked">
                     <div class="download-card-top">
                         <div class="download-card-info">
-                            <div class="download-icon-box">🔒</div>
+                            <div class="download-icon-box">${API.icon("lock", "tova-ico-lg")}</div>
                             <div>
                                 <h2>Tải Plugin ${API.escapeHtml(p.name)} v${API.escapeHtml(p.version)}</h2>
                                 <div class="download-meta-row">
@@ -128,14 +128,14 @@
             : "";
         const updatedText = p.uploaded_at ? `Cập nhật ${API.formatDateTimeVN(p.uploaded_at)}` : "";
         const changelogHtml = p.changelog
-            ? `<div class="alert-box alert-warn" style="margin-top:14px; margin-bottom:0; white-space:pre-line;"><strong>✨ Có gì mới ở v${API.escapeHtml(p.version)}:</strong>\n${API.escapeHtml(p.changelog)}</div>`
+            ? `<div class="alert-box alert-warn" style="margin-top:14px; margin-bottom:0; white-space:pre-line;"><strong>${API.icon("sparkle")} Có gì mới ở v${API.escapeHtml(p.version)}:</strong>\n${API.escapeHtml(p.changelog)}</div>`
             : "";
 
         el.innerHTML = `
             <section class="download-card">
                 <div class="download-card-top">
                     <div class="download-card-info">
-                        <div class="download-icon-box">📦</div>
+                        <div class="download-icon-box">${API.icon("box", "tova-ico-lg")}</div>
                         <div>
                             <h2>Tải Plugin ${API.escapeHtml(p.name)} v${API.escapeHtml(p.version)}</h2>
                             <div class="download-meta-row">
@@ -147,7 +147,7 @@
                         </div>
                     </div>
                     <button type="button" class="btn btn-primary btn-lg" id="panelDownloadPluginBtn">
-                        ⬇️ Tải Plugin (.jar)
+                        ${API.icon("download")} Tải Plugin (.jar)
                     </button>
                 </div>
 
@@ -207,7 +207,7 @@
             return `
                 <article class="key-card">
                     <div class="key-card-top">
-                        <div class="product-tag">🔥 ${API.escapeHtml(item.product || "TovaCore Plugin")}</div>
+                        <div class="product-tag">${API.icon("flame")} ${API.escapeHtml(item.product || "TovaCore Plugin")}</div>
                         <span class="plan-chip">${API.escapeHtml(item.plan_name || "TovaCore")}</span>
                     </div>
 
@@ -349,7 +349,7 @@
 
             <div class="pay-method-card">
                 <div class="pay-method-head">
-                    <h3>🪙 1. Gia hạn bằng Ví Coin</h3>
+                    <h3>${API.icon("coin")} 1. Gia hạn bằng Ví Coin</h3>
                     <span class="plan-chip">${API.formatCoin(costCoin)}</span>
                 </div>
                 ${coinBtnArea}
@@ -357,7 +357,7 @@
 
             <div class="pay-method-card" style="margin-bottom:0;">
                 <div class="pay-method-head">
-                    <h3>🏦 2. Gia hạn nhanh bằng Bank (VietQR)</h3>
+                    <h3>${API.icon("bank")} 2. Gia hạn nhanh bằng Bank (VietQR)</h3>
                     <span class="plan-chip">${API.formatVnd(plan.price_vnd)}</span>
                 </div>
                 <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">

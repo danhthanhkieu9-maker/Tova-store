@@ -36,6 +36,44 @@
         setStoredToken("");
     }
 
+    const MONO_ICONS = {
+        flame: '<path d="M12 3c.5 3.2-2.5 5-2.5 8a4.5 4.5 0 0 0 9 0c0-3.2-2.2-5.4-4-7.5-.3 1.5-1.1 2.4-2.5 3 .4-1.3.4-2.5 0-3.5z"/><path d="M12 18a2.2 2.2 0 0 1-2.2-2.2c0-1.3 1-2.2 2.2-3.3 1.2 1.1 2.2 2 2.2 3.3A2.2 2.2 0 0 1 12 18z"/>',
+        bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+        shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+        card: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
+        key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+        coin: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 1.4 1.2 2 2.5 2.4 1.3.4 2.5 1 2.5 2.4a2.5 2.5 0 0 1-5 0"/><line x1="12" y1="6.5" x2="12" y2="7.5"/><line x1="12" y1="16.5" x2="12" y2="17.5"/>',
+        bank: '<line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polygon points="12 3 3 8 21 8 12 3"/><line x1="6" y1="10" x2="6" y2="21"/><line x1="10" y1="10" x2="10" y2="21"/><line x1="14" y1="10" x2="14" y2="21"/><line x1="18" y1="10" x2="18" y2="21"/>',
+        lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/>',
+        chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+        gavel: '<path d="m14 13-7.5 7.5a2.12 2.12 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/>',
+        box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+        wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+        cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+        list: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+        bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+        compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+        globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+        wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+        sparkle: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+        swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/>',
+        orb: '<circle cx="12" cy="12" r="9"/><path d="M8.5 9.5a4 4 0 0 1 5-1"/><circle cx="12" cy="12" r="3"/>',
+        join: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+        receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/>',
+        check: '<polyline points="20 6 9 17 4 12"/>',
+        checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        link: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+        copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
+    };
+
+    function icon(name, extraClass = "") {
+        const inner = MONO_ICONS[name] || MONO_ICONS.sparkle;
+        const cls = extraClass ? `tova-ico ${extraClass}` : "tova-ico";
+        return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+    }
+
     function escapeHtml(str) {
         return String(str ?? "")
             .replace(/&/g, "&amp;")
@@ -561,13 +599,13 @@
                     <strong class="mono" id="qrCountdown">15:00</strong>
                 </div>
                 <div style="display:grid; gap:8px;">
-                    ${checkoutUrl ? `<a href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">🔗 Mở trang thanh toán payOS</a>` : ""}
+                    ${checkoutUrl ? `<a href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">${icon("link")} Mở trang thanh toán payOS</a>` : ""}
                     <button type="button" class="btn ${checkoutUrl ? "btn-outline" : "btn-primary"} btn-block" id="qrConfirmAndCopyBtn">
-                        ${isPayos ? "📋 Sao chép thông tin đơn (nếu cần hỗ trợ)" : "✅ Xác nhận đã chuyển khoản &amp; Gửi mã đơn"}
+                        ${isPayos ? `${icon("copy")} Sao chép thông tin đơn (nếu cần hỗ trợ)` : `${icon("check")} Xác nhận đã chuyển khoản &amp; Gửi mã đơn`}
                     </button>
                     <div id="qrContactRow" style="display:none; grid-template-columns:${discordUrl && zaloUrl ? "1fr 1fr" : "1fr"}; gap:8px;">
-                        ${discordUrl ? `<a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-block">💬 Gửi Discord Admin</a>` : ""}
-                        ${zaloUrl ? `<a href="${escapeHtml(zaloUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-block">💬 Gửi Zalo Admin</a>` : ""}
+                        ${discordUrl ? `<a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-block">${icon("chat")} Gửi Discord Admin</a>` : ""}
+                        ${zaloUrl ? `<a href="${escapeHtml(zaloUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-block">${icon("chat")} Gửi Zalo Admin</a>` : ""}
                     </div>
                 </div>
                 <p style="font-size:12px; color:var(--text-dim); margin-top:10px; text-align:center;">
@@ -649,7 +687,7 @@
                         <button type="button" class="btn btn-primary btn-sm" id="qrCopyIssuedKey">Copy Key</button>
                     </div>
                     <div style="display:grid; gap:10px;">
-                        <button type="button" class="btn btn-primary btn-block" id="qrDownloadPluginBtn">⬇️ Tải Plugin ${escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}</button>
+                        <button type="button" class="btn btn-primary btn-block" id="qrDownloadPluginBtn">${icon("download")} Tải Plugin ${escapeHtml(CFG.PLUGIN?.filename || "TovaCore.jar")}</button>
                         <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
                     </div>
                 `;
@@ -667,7 +705,7 @@
 
             bodyEl.innerHTML = `
                 <div style="text-align:center; padding:12px 6px;">
-                    <div style="font-size:48px; margin-bottom:10px;">🎉</div>
+                    <div class="success-icon-circle">${icon("checkCircle", "tova-ico-xl")}</div>
                     <h3 style="font-size:20px; color:#6EE7B7; margin-bottom:6px;">Thanh toán thành công!</h3>
                     <p style="font-size:13.5px; color:var(--text-muted);">Mã đơn <span class="mono">${escapeHtml(order.order_code)}</span> đã được duyệt và cập nhật ngay lập tức.</p>
                     ${extraHtml}
@@ -692,6 +730,7 @@
         getBankInfo,
         buildVietQrUrl,
         QrModal,
+        icon,
         escapeHtml,
         formatVnd,
         formatCoin,

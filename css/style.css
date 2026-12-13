@@ -322,13 +322,19 @@ a {
 .hero-badge-item {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     font-size: 13px;
     color: var(--text-muted);
     background: rgba(22, 16, 13, 0.72);
     border: 1px solid rgba(255, 180, 0, 0.15);
     padding: 9px 12px;
     border-radius: 10px;
+}
+
+.hero-badge-item .tova-ico {
+    color: #FFFFFF;
+    width: 16px;
+    height: 16px;
 }
 
 .hero-visual {
@@ -433,17 +439,78 @@ a {
     box-shadow: 0 12px 30px rgba(255, 106, 0, 0.12);
 }
 
-.module-icon {
-    font-size: 22px;
-    margin-bottom: 10px;
+.tova-ico {
+    display: inline-block;
+    width: 1.08em;
+    height: 1.08em;
+    vertical-align: -0.16em;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.34));
+    transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.tova-ico-lg {
+    width: 22px;
+    height: 22px;
+}
+
+.tova-ico-xl {
+    width: 30px;
+    height: 30px;
+    stroke-width: 1.75;
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45));
+}
+
+.btn-primary .tova-ico,
+.subtab-btn.active .tova-ico,
+.auth-tab-btn.active .tova-ico {
+    filter: none;
+}
+
+.nav-links a {
     display: inline-flex;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
+    align-items: center;
+    gap: 6px;
+}
+
+.success-icon-circle {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 0 28px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 106, 0, 0.14);
-    border: 1px solid rgba(255, 180, 0, 0.25);
+}
+
+.module-icon {
+    font-size: 20px;
+    margin-bottom: 10px;
+    display: inline-flex;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 0 16px rgba(255, 255, 255, 0.08);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.module-card:hover .module-icon {
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 20px rgba(255, 255, 255, 0.2);
 }
 
 .module-card h3 {
@@ -613,6 +680,10 @@ a {
 }
 
 .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     padding: 11px 18px;
     border-radius: 12px;
     background: rgba(22, 16, 13, 0.75);
@@ -674,8 +745,10 @@ a {
     width: 52px;
     height: 52px;
     border-radius: 14px;
-    background: linear-gradient(135deg, rgba(255, 208, 0, 0.2), rgba(255, 106, 0, 0.24));
-    border: 1px solid rgba(255, 208, 0, 0.4);
+    color: #FFFFFF;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 20px rgba(255, 255, 255, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1120,6 +1193,10 @@ a {
 }
 
 .subtab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     padding: 11px 14px;
     border-radius: 10px;
     border: none;
