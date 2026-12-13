@@ -193,7 +193,7 @@
             container.innerHTML = `
                 <div class="empty-state reveal-up">
                     <h3>Bạn chưa sở hữu mã Key TovaCore nào</h3>
-                    <p>Chọn gói Key phù hợp để kích hoạt trọn bộ 15 module TovaCore v1.2.4 ngay lập tức.</p>
+                    <p>Chọn gói Key phù hợp để kích hoạt trọn bộ mô-đun TovaCore ngay lập tức.</p>
                     <a href="./index.html#pricing" class="btn btn-primary">Đi tới Cửa hàng chọn gói</a>
                 </div>
             `;
@@ -206,10 +206,27 @@
             const displayKey = isRevealed ? item.license_key : API.maskLicenseKey(item.license_key);
             const expiryDateText = item.is_lifetime ? "Vĩnh viễn" : API.formatDateTimeVN(item.expires_at);
             const remaining = API.formatRemainingVN(item.expires_at, item.is_lifetime);
+            const isExpired = !item.is_lifetime && remaining.cls === "remaining-expired";
 
-            const renewActionHtml = item.is_lifetime
-                ? `<div style="font-size:12.5px; color:#059669; font-weight:700; text-align:center; padding:8px; border-radius:10px; background:#ECFDF5; border:1px solid #A7F3D0;">✦ Gói Vĩnh Viễn — Không cần gia hạn</div>`
-                : `<button type="button" class="btn btn-primary btn-block" data-renew-key="${API.escapeHtml(item.license_key)}">Gia hạn Key</button>`;
+            const resetIpBtnHtml = `
+                <button type="button" class="btn btn-outline btn-block" data-reset-ip="${API.escapeHtml(item.license_key)}" ${isExpired ? "disabled title=\"Key đã hết hạn, vui lòng gia hạn trước\"" : ""}>
+                    ${API.icon("refresh")} Reset IP
+                </button>
+            `;
+
+            const actionAreaHtml = item.is_lifetime
+                ? `
+                    <div class="key-actions-stack">
+                        <div class="key-lifetime-badge">✦ Gói Vĩnh Viễn — Không cần gia hạn</div>
+                        ${resetIpBtnHtml}
+                    </div>
+                `
+                : `
+                    <div class="key-actions-grid">
+                        <button type="button" class="btn btn-primary btn-block" data-renew-key="${API.escapeHtml(item.license_key)}">Gia hạn Key</button>
+                        ${resetIpBtnHtml}
+                    </div>
+                `;
 
             return `
                 <article class="key-card ${cardRevealCls}" data-reveal-delay="${(idx % 3) * 70}">
@@ -241,7 +258,7 @@
                         </div>
                     </div>
 
-                    ${renewActionHtml}
+                    ${actionAreaHtml}
                 </article>
             `;
         }).join("")}</div>`;
@@ -265,6 +282,13 @@
             btn.addEventListener("click", () => {
                 const found = userKeys.find(x => x.license_key === btn.dataset.renewKey);
                 if (found) openRenewModal(found);
+            });
+        });
+
+        container.querySelectorAll("[data-reset-ip]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const found = userKeys.find(x => x.license_key === btn.dataset.resetIp);
+                if (found) openResetIpModal(found);
             });
         });
         API.ScrollReveal?.observe(container);
@@ -294,6 +318,82 @@
             // Giới hạn tối đa 60 phút mỗi lần đặt timer để tránh tràn 32-bit setTimeout
             const waitMs = Math.min(soonestMs + 1000, 60 * 60 * 1000);
             trialExpiryTimer = setTimeout(() => refreshPanelData(), waitMs);
+        }
+    }
+
+    // ==================== MODAL RESET IP / ĐỔI MÁY CHỦ ====================
+
+    function closeResetIpModal() {
+        const modal = document.getElementById("resetIpModal");
+        if (modal) modal.classList.remove("open");
+    }
+
+    function openResetIpModal(keyItem) {
+        const modal = document.getElementById("resetIpModal");
+        const body = document.getElementById("resetIpModalBody");
+        if (!modal || !body || !keyItem) return;
+
+        body.innerHTML = `
+            <div class="bank-info-list" style="margin-bottom: 14px;">
+                <div class="bank-row">
+                    <span class="bank-row-label">Key cần Reset IP</span>
+                    <span class="bank-row-val mono" style="color:var(--gold);">${API.escapeHtml(API.maskLicenseKey(keyItem.license_key))}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Gói sản phẩm</span>
+                    <span class="bank-row-val">${API.escapeHtml(keyItem.plan_name || "TovaCore")}</span>
+                </div>
+            </div>
+
+            <div class="alert-box alert-warn" style="margin-bottom: 14px;">
+                ${API.icon("refresh")} <strong>Dùng khi server đổi IP hoặc chuyển VPS tránh DDoS:</strong>
+                <br>• Xóa liên kết IP &amp; máy chủ cũ khỏi Key để gắn IP mới ngay lập tức.
+                <br>• Sau khi bấm xác nhận, hãy <strong>khởi động lại server</strong> (hoặc chạy <code class="mono">/tovacore checkkey</code>).
+                <br>• Giới hạn tối đa <strong>5 lần/giờ</strong> (cách nhau 60 giây) cho mỗi Key.
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <button type="button" class="btn btn-outline btn-block" id="btnCancelResetIp">Hủy</button>
+                <button type="button" class="btn btn-primary btn-block" id="btnConfirmResetIp">
+                    ${API.icon("refresh")} Xác nhận Reset IP
+                </button>
+            </div>
+        `;
+
+        document.getElementById("btnCancelResetIp")?.addEventListener("click", closeResetIpModal);
+        const confirmBtn = document.getElementById("btnConfirmResetIp");
+        if (confirmBtn) {
+            confirmBtn.addEventListener("click", () => executeResetIp(keyItem.license_key, confirmBtn));
+        }
+
+        modal.classList.add("open");
+    }
+
+    async function executeResetIp(licenseKey, btn) {
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = "Đang Reset IP...";
+
+        try {
+            const res = await API.request("/keys/reset-ip", {
+                method: "POST",
+                body: { license_key: licenseKey }
+            });
+
+            if (!res.ok || !res.data?.success) {
+                API.showToast(res.data?.message || "Không thể Reset IP lúc này!", "error");
+                return;
+            }
+
+            closeResetIpModal();
+            API.showToast(res.data.message || "Reset IP thành công! Hãy khởi động lại server trên IP mới.", "success");
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi gửi yêu cầu Reset IP!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
         }
     }
 
@@ -1094,6 +1194,11 @@
         document.getElementById("renewModalCloseBtn")?.addEventListener("click", closeRenewModal);
         document.getElementById("renewModal")?.addEventListener("click", (e) => {
             if (e.target.id === "renewModal") closeRenewModal();
+        });
+
+        document.getElementById("resetIpModalCloseBtn")?.addEventListener("click", closeResetIpModal);
+        document.getElementById("resetIpModal")?.addEventListener("click", (e) => {
+            if (e.target.id === "resetIpModal") closeResetIpModal();
         });
 
         document.getElementById("topupAmountInput")?.addEventListener("input", updateTopupPreview);
