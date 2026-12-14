@@ -355,14 +355,14 @@ a {
     position: relative;
 }
 
-/* Logo nổi bật trên khung huy hiệu đen gọn gàng để giữ nguyên hiệu ứng lửa phát sáng sắc nét trên nền trắng */
+/* Logo nổi bật trên khung huy hiệu đen gọn gàng để giữ nguyên hiệu ứng phát sáng sắc nét trên nền trắng */
 .hero-logo-stage {
     position: relative;
     width: min(370px, 84vw);
     aspect-ratio: 1 / 1;
     border-radius: 36px;
-    background: radial-gradient(circle at 50% 50%, #1F120A 0%, #080605 72%);
-    border: 2px solid rgba(245, 158, 11, 0.4);
+    background: #070504;
+    border: 2px solid rgba(245, 158, 11, 0.45);
     box-shadow:
         0 28px 65px rgba(234, 88, 12, 0.22),
         0 12px 28px rgba(15, 23, 42, 0.16),
@@ -370,16 +370,16 @@ a {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 14px;
+    padding: 0;
     overflow: hidden;
 }
 
 .hero-logo-stage::before {
     content: "";
     position: absolute;
-    inset: -2px;
+    inset: 0;
     border-radius: inherit;
-    background: radial-gradient(circle at center, transparent 54%, rgba(8, 6, 5, 0.85) 100%);
+    background: radial-gradient(circle at center, transparent 62%, rgba(7, 5, 4, 0.55) 100%);
     pointer-events: none;
     z-index: 2;
 }
@@ -387,7 +387,8 @@ a {
 .hero-logo-img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    border-radius: inherit;
     animation: emberFloat 4.2s ease-in-out infinite;
     position: relative;
     z-index: 1;
