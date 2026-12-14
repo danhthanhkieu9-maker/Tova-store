@@ -182,7 +182,7 @@
                             <div class="plan-price-coin">Hoặc ${API.formatCoin(item.price_coin)}</div>
                             ${item.description ? `<p class="mp-item-desc">${API.escapeHtml(item.description)}</p>` : ""}
                             <div class="mp-lock-pill">
-                                ${API.icon("lock")} Link tải &amp; nội dung chỉ mở sau khi thanh toán
+                                ${API.icon(item.has_file ? "download" : "lock")} ${item.has_file ? `Tệp tải trực tiếp (${API.formatBytes(item.pack_file_size)}) — mở tải ngay sau khi mua` : "Nội dung chỉ mở sau khi thanh toán"}
                             </div>
                         </div>
                         <button type="button" class="btn btn-outline btn-block" data-buy-listing="${Number(item.id)}">
@@ -831,6 +831,23 @@
                 `;
                 document.getElementById("copyBoughtAccEmail")?.addEventListener("click", () => API.copyToClipboard(bought.account_email || "", "Gmail Acc Premium"));
                 document.getElementById("copyBoughtAccPass")?.addEventListener("click", () => API.copyToClipboard(bought.account_password || "", "Mật khẩu Acc Premium"));
+            } else if (bought.has_file) {
+                body.innerHTML = `
+                    <div style="text-align:center; padding: 8px 4px;">
+                        <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
+                        <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Mua Custom Pack thành công!</h3>
+                        <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:14px;">
+                            Tệp <strong>${API.escapeHtml(bought.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(bought.pack_file_size)}) đã mở khóa cho tài khoản của bạn.
+                        </p>
+                        <div style="display:grid; gap:10px;">
+                            <button type="button" class="btn btn-primary btn-block" id="downloadBoughtPackBtn">
+                                ${API.icon("download")} Tải xuống tệp Custom Pack
+                            </button>
+                            <a href="./panel.html?tab=purchases" class="btn btn-outline btn-block">Mở Panel → Đã mua</a>
+                        </div>
+                    </div>
+                `;
+                document.getElementById("downloadBoughtPackBtn")?.addEventListener("click", (e) => API.downloadPack(bought.id, e.currentTarget));
             } else {
                 body.innerHTML = `
                     <div style="text-align:center; padding: 8px 4px;">

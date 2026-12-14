@@ -71,7 +71,8 @@
         store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
         crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>',
         bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
-        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+        upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
     };
 
     function icon(name, extraClass = "") {
@@ -95,6 +96,14 @@
 
     function formatCoin(amount) {
         return Number(amount || 0).toLocaleString("vi-VN") + " Coin";
+    }
+
+    function formatBytes(bytes) {
+        const n = Number(bytes || 0);
+        if (!Number.isFinite(n) || n <= 0) return "0 B";
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(2)} MB`;
     }
 
     function vndToCoin(amountVnd) {
@@ -490,6 +499,39 @@
         }
     }
 
+    async function downloadPack(listingId, triggerBtn) {
+        const id = Number(listingId);
+        if (!Number.isFinite(id) || id <= 0) return false;
+        let origHtml = "";
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            origHtml = triggerBtn.innerHTML;
+            triggerBtn.textContent = "Đang chuẩn bị tệp...";
+        }
+        try {
+            const res = await request(`/api/download/pack/${id}?check=1`);
+            if (!res.ok || !res.data?.success) {
+                showToast(res.data?.message || "Không thể tải tệp Custom Pack lúc này!", "error");
+                return false;
+            }
+            const fname = res.data.filename || "CustomPack.zip";
+            showToast(`Đang tải xuống ${fname}...`, "success");
+            const dlUrl = res.data.dl_token
+                ? `${apiBase()}/api/download/pack/${id}?dl_token=${encodeURIComponent(res.data.dl_token)}`
+                : `${apiBase()}/api/download/pack/${id}`;
+            window.location.href = dlUrl;
+            return true;
+        } catch (_) {
+            showToast("Không kết nối được máy chủ tải Custom Pack!", "error");
+            return false;
+        } finally {
+            if (triggerBtn && document.body.contains(triggerBtn)) {
+                triggerBtn.disabled = false;
+                triggerBtn.innerHTML = origHtml;
+            }
+        }
+    }
+
     function buildOrderSummaryText(order) {
         const lines = [
             "=== XÁC NHẬN CHUYỂN KHOẢN TOVASTORE ===",
@@ -724,22 +766,43 @@
                         <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
                     `;
                 } else if (it && it.category === "CUSTOM_PACK") {
-                    extraHtml = `
-                        <div class="bank-info-list" style="margin:16px 0; text-align:left;">
-                            <div class="bank-row">
-                                <span class="bank-row-label">Custom Pack</span>
-                                <span class="bank-row-val">${escapeHtml(it.title || "Custom Pack")}</span>
+                    if (it.has_file) {
+                        extraHtml = `
+                            <div class="bank-info-list" style="margin:16px 0; text-align:left;">
+                                <div class="bank-row">
+                                    <span class="bank-row-label">Custom Pack</span>
+                                    <span class="bank-row-val">${escapeHtml(it.title || "Custom Pack")}</span>
+                                </div>
+                                <div class="bank-row">
+                                    <span class="bank-row-label">Tệp tải về</span>
+                                    <span class="bank-row-val mono">${escapeHtml(it.pack_filename || "CustomPack.zip")} (${formatBytes(it.pack_file_size)})</span>
+                                </div>
                             </div>
-                            <div class="bank-row">
-                                <span class="bank-row-label">Nội dung / Link</span>
-                                <span class="bank-row-val">
-                                    <span class="mono" style="word-break:break-all;">${escapeHtml(it.delivery_content || "")}</span>
-                                    <button type="button" class="btn btn-primary btn-sm" id="qrCopyPackDelivery">Copy</button>
-                                </span>
+                            <div style="display:grid; gap:10px;">
+                                <button type="button" class="btn btn-primary btn-block" id="qrDownloadPackBtn">
+                                    ${icon("download")} Tải xuống tệp Custom Pack
+                                </button>
+                                <a href="./panel.html?tab=purchases" class="btn btn-outline btn-block">Xem trong Panel → Đã mua</a>
                             </div>
-                        </div>
-                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
-                    `;
+                        `;
+                    } else {
+                        extraHtml = `
+                            <div class="bank-info-list" style="margin:16px 0; text-align:left;">
+                                <div class="bank-row">
+                                    <span class="bank-row-label">Custom Pack</span>
+                                    <span class="bank-row-val">${escapeHtml(it.title || "Custom Pack")}</span>
+                                </div>
+                                <div class="bank-row">
+                                    <span class="bank-row-label">Nội dung / Link</span>
+                                    <span class="bank-row-val">
+                                        <span class="mono" style="word-break:break-all;">${escapeHtml(it.delivery_content || "")}</span>
+                                        <button type="button" class="btn btn-primary btn-sm" id="qrCopyPackDelivery">Copy</button>
+                                    </span>
+                                </div>
+                            </div>
+                            <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
+                        `;
+                    }
                 } else {
                     extraHtml = `
                         <p style="color:var(--text-muted); margin:12px 0 18px;">Đơn hàng đã hoàn tất! Vào Panel → Đã mua để xem thông tin sản phẩm.</p>
@@ -770,6 +833,7 @@
             document.getElementById("qrCopyAccEmail")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_email || "", "Gmail Acc Premium"));
             document.getElementById("qrCopyAccPass")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_password || "", "Mật khẩu Acc Premium"));
             document.getElementById("qrCopyPackDelivery")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.delivery_content || "", "Nội dung Custom Pack"));
+            document.getElementById("qrDownloadPackBtn")?.addEventListener("click", (e) => downloadPack(order.purchased_item?.id, e.currentTarget));
             document.getElementById("qrDownloadPluginBtn")?.addEventListener("click", (e) => downloadPlugin(e.currentTarget));
             document.getElementById("qrDoneCloseBtn")?.addEventListener("click", () => this.close());
             showToast("Thanh toán thành công!", "success");
@@ -835,6 +899,7 @@
     });
 
     window.TovaStore = {
+        apiBase,
         request,
         loadPublicConfig,
         getMe,
@@ -844,6 +909,7 @@
         GoogleAuth,
         ScrollReveal,
         downloadPlugin,
+        downloadPack,
         getBankInfo,
         buildVietQrUrl,
         QrModal,
@@ -851,6 +917,7 @@
         escapeHtml,
         formatVnd,
         formatCoin,
+        formatBytes,
         vndToCoin,
         formatDateTimeVN,
         formatRemainingVN,

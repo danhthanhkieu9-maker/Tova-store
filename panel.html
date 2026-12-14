@@ -274,16 +274,38 @@
                                 </div>
                             </div>
 
-                            <!-- BƯỚC 2B: NHẬP THÔNG TIN CUSTOM PACK (Hiện sau khi chọn Custom Pack) -->
+                            <!-- BƯỚC 2B: NHẬP THÔNG TIN & UPLOAD TỆP CUSTOM PACK (Hiện sau khi chọn Custom Pack) -->
                             <div class="seller-step-box" id="sellerStep2Pack" style="display: none;">
-                                <div class="seller-step-label">Bước 2 — Nhập thông tin Custom Pack</div>
+                                <div class="seller-step-label">Bước 2 — Nhập tên &amp; Upload tệp Custom Pack</div>
                                 <div class="form-group">
                                     <label for="sellerPackTitle">1. Tên Custom Pack <span style="color:#DC2626;">*</span></label>
                                     <input type="text" id="sellerPackTitle" class="form-input" placeholder="VD: Pack PvP Sword + GUI Custom 1.21">
                                 </div>
                                 <div class="form-group">
-                                    <label for="sellerPackDelivery">2. Link tải / Nội dung bàn giao sau khi mua <span style="color:#DC2626;">*</span></label>
-                                    <input type="text" id="sellerPackDelivery" class="form-input mono" placeholder="https://... hoặc hướng dẫn tải (chỉ mở sau khi khách mua)">
+                                    <label for="sellerPackFile">2. Upload tệp Custom Pack <span style="color:#DC2626;">*</span></label>
+                                    <div class="pack-upload-dropzone" id="sellerPackDropzone" role="button" tabindex="0">
+                                        <input type="file" id="sellerPackFile" class="pack-file-input-hidden" accept=".zip,.rar,.7z,.mcpack,.mcworld,.jar,.tar,.gz,.png,.json,.yml,.yaml,.txt">
+                                        <div id="sellerPackDropEmpty" class="pack-drop-empty">
+                                            <svg class="tova-ico tova-ico-lg" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--orange); margin-bottom:6px;">
+                                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                                            </svg>
+                                            <div class="pack-drop-title">Bấm để chọn tệp hoặc kéo thả tệp vào đây</div>
+                                            <div class="pack-drop-sub">Hỗ trợ .zip, .rar, .7z, .mcpack, .jar, .tar.gz... (tối đa 35 MB • Chỉ mở tải sau khi khách mua)</div>
+                                        </div>
+                                        <div id="sellerPackSelectedBox" class="pack-file-pill" style="display:none;">
+                                            <div style="min-width:0; flex:1; text-align:left;">
+                                                <div class="pack-file-name mono" id="sellerPackFileName">—</div>
+                                                <div class="pack-file-size" id="sellerPackFileSize">0 KB</div>
+                                            </div>
+                                            <button type="button" class="btn btn-outline btn-sm" id="sellerPackChangeBtn">Đổi tệp</button>
+                                        </div>
+                                    </div>
+                                    <div id="sellerPackProgressWrap" class="pack-upload-progress-wrap" style="display:none;">
+                                        <div class="pack-upload-progress">
+                                            <div class="pack-upload-progress-bar" id="sellerPackProgressBar" style="width:0%;"></div>
+                                        </div>
+                                        <div class="pack-upload-progress-text mono" id="sellerPackProgressText">Đang chuẩn bị tải tệp lên...</div>
+                                    </div>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label for="sellerPackDesc">Mô tả ngắn (tùy chọn)</label>

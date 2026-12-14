@@ -15,7 +15,10 @@
     let userPurchases = [];
     let sellerListings = [];
     let selectedSellerCategory = "";
+    let selectedPackFile = null;
     let sellerPriceCoinTouched = false;
+    const PACK_CHUNK_SIZE = 384 * 1024;
+    const PACK_MAX_BYTES = 35 * 1024 * 1024;
     let historyLogs = [];
     let historyOrders = [];
     let cardFeesList = [];
@@ -994,6 +997,7 @@
             const badgeText = isAcc ? "ACC PREMIUM" : "CUSTOM PACK";
 
             let secretBlockHtml = "";
+            let actionFooterHtml = "";
             if (isAcc) {
                 const emailText = isRevealed ? (item.account_email || "") : "••••••••@••••.com";
                 const passText = isRevealed ? (item.account_password || "") : "••••••••••••";
@@ -1015,6 +1019,26 @@
                         </div>
                     </div>
                 `;
+                actionFooterHtml = `
+                    <button type="button" class="btn btn-outline btn-block" data-toggle-purchase="${Number(item.id)}">
+                        ${isRevealed ? "Ẩn thông tin đăng nhập" : "Hiện đầy đủ Gmail & Mật khẩu"}
+                    </button>
+                `;
+            } else if (item.has_file) {
+                secretBlockHtml = `
+                    <div class="key-secret-box">
+                        <div style="min-width:0;">
+                            <div class="expiry-label" style="margin-bottom:2px;">Tệp Custom Pack</div>
+                            <span class="key-code-text">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</span>
+                            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Dung lượng: ${API.formatBytes(item.pack_file_size)}</div>
+                        </div>
+                    </div>
+                `;
+                actionFooterHtml = `
+                    <button type="button" class="btn btn-primary btn-block" data-download-p-pack="${Number(item.id)}">
+                        ${API.icon("download")} Tải xuống tệp Custom Pack
+                    </button>
+                `;
             } else {
                 const contentText = isRevealed ? (item.delivery_content || "") : "••••••••••••••••••••";
                 secretBlockHtml = `
@@ -1025,6 +1049,11 @@
                         </div>
                         <button type="button" class="btn btn-primary btn-sm" data-copy-p-pack="${Number(item.id)}">Copy</button>
                     </div>
+                `;
+                actionFooterHtml = `
+                    <button type="button" class="btn btn-outline btn-block" data-toggle-purchase="${Number(item.id)}">
+                        ${isRevealed ? "Ẩn nội dung" : "Hiện nội dung Custom Pack"}
+                    </button>
                 `;
             }
 
@@ -1045,9 +1074,7 @@
                             <div class="expiry-value">${API.formatVnd(item.price_vnd)}</div>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-outline btn-block" data-toggle-purchase="${Number(item.id)}">
-                        ${isRevealed ? "Ẩn thông tin đăng nhập" : "Hiện đầy đủ Gmail & Mật khẩu"}
-                    </button>
+                    ${actionFooterHtml}
                 </article>
             `;
         }).join("")}</div>`;
@@ -1078,9 +1105,128 @@
                 if (it) API.copyToClipboard(it.delivery_content || "", "Nội dung Custom Pack");
             });
         });
+        container.querySelectorAll("[data-download-p-pack]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                API.downloadPack(Number(btn.dataset.downloadPPack), btn);
+            });
+        });
     }
 
     // ==================== TAB 4: SELLER WIZARD & QUẢN LÝ BÀI ĐĂNG ====================
+
+    function setSelectedPackFile(file) {
+        const dz = document.getElementById("sellerPackDropzone");
+        const emptyEl = document.getElementById("sellerPackDropEmpty");
+        const selBox = document.getElementById("sellerPackSelectedBox");
+        const nameEl = document.getElementById("sellerPackFileName");
+        const sizeEl = document.getElementById("sellerPackFileSize");
+        const fileInp = document.getElementById("sellerPackFile");
+
+        if (!file) {
+            selectedPackFile = null;
+            if (fileInp) fileInp.value = "";
+            if (dz) dz.classList.remove("has-file");
+            if (emptyEl) emptyEl.style.display = "flex";
+            if (selBox) selBox.style.display = "none";
+            updateSellerWizardVisibility();
+            return;
+        }
+        if (file.size <= 0) {
+            API.showToast("Tệp rỗng, vui lòng chọn tệp Custom Pack hợp lệ!", "error");
+            return;
+        }
+        if (file.size > PACK_MAX_BYTES) {
+            API.showToast("Tệp vượt quá giới hạn 35 MB! Vui lòng nén nhỏ lại rồi thử lại.", "error");
+            return;
+        }
+        selectedPackFile = file;
+        if (dz) dz.classList.add("has-file");
+        if (emptyEl) emptyEl.style.display = "none";
+        if (selBox) selBox.style.display = "flex";
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) sizeEl.textContent = `${API.formatBytes(file.size)} • Sẵn sàng tải lên`;
+        updateSellerWizardVisibility();
+    }
+
+    function setPackUploadProgress(visible, pct, text) {
+        const wrap = document.getElementById("sellerPackProgressWrap");
+        const bar = document.getElementById("sellerPackProgressBar");
+        const txt = document.getElementById("sellerPackProgressText");
+        if (wrap) wrap.style.display = visible ? "block" : "none";
+        if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+        if (txt && text !== undefined) txt.textContent = text;
+    }
+
+    async function computeFileSha256Hex(file) {
+        try {
+            if (!window.crypto || !window.crypto.subtle) return null;
+            const buf = await file.arrayBuffer();
+            const hashBuf = await window.crypto.subtle.digest("SHA-256", buf);
+            return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function uploadCustomPackFile(file) {
+        const totalChunks = Math.ceil(file.size / PACK_CHUNK_SIZE);
+        setPackUploadProgress(true, 3, `Đang khởi tạo tải tệp (${totalChunks} mảnh)...`);
+
+        const sha256 = await computeFileSha256Hex(file);
+        const initRes = await API.request("/api/seller/pack/init", {
+            method: "POST",
+            body: {
+                filename: file.name,
+                mime_type: file.type || "application/octet-stream",
+                file_size: file.size,
+                total_chunks: totalChunks,
+                sha256
+            }
+        });
+        if (!initRes.ok || !initRes.data?.success || !initRes.data.file_id) {
+            throw new Error(initRes.data?.message || "Không thể khởi tạo phiên upload tệp Custom Pack!");
+        }
+
+        const fileId = Number(initRes.data.file_id);
+        const token = API.getStoredToken();
+        const base = API.apiBase();
+
+        for (let i = 0; i < totalChunks; i++) {
+            const start = i * PACK_CHUNK_SIZE;
+            const end = Math.min(file.size, start + PACK_CHUNK_SIZE);
+            const slice = file.slice(start, end);
+            const pct = Math.round(((i + 0.5) / totalChunks) * 90);
+            setPackUploadProgress(true, pct, `Đang tải lên mảnh ${i + 1}/${totalChunks} (${pct}%)...`);
+
+            const hdrs = { "Content-Type": "application/octet-stream" };
+            if (token) hdrs["Authorization"] = `Bearer ${token}`;
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 30000);
+            let resp;
+            try {
+                resp = await fetch(`${base}/api/seller/pack/chunk?file_id=${fileId}&index=${i}`, {
+                    method: "POST",
+                    credentials: "include",
+                    headers: hdrs,
+                    body: slice,
+                    signal: controller.signal
+                });
+            } finally {
+                clearTimeout(timer);
+            }
+
+            const rawText = await resp.text();
+            let parsed = null;
+            try { parsed = JSON.parse(rawText); } catch (_) {}
+            if (!resp.ok || !parsed?.success) {
+                throw new Error(parsed?.message || `Lỗi khi tải mảnh ${i + 1}/${totalChunks}!`);
+            }
+        }
+
+        setPackUploadProgress(true, 96, "Đã upload xong tệp, đang đăng bán lên TovaStore...");
+        return fileId;
+    }
 
     function updateSellerWizardVisibility() {
         const step2Acc = document.getElementById("sellerStep2Acc");
@@ -1101,8 +1247,7 @@
             step2Ready = em.includes("@") && em.length >= 5 && pw.length >= 3;
         } else if (selectedSellerCategory === "CUSTOM_PACK") {
             const t = String(document.getElementById("sellerPackTitle")?.value || "").trim();
-            const d = String(document.getElementById("sellerPackDelivery")?.value || "").trim();
-            step2Ready = t.length >= 3 && d.length >= 3;
+            step2Ready = t.length >= 3 && Boolean(selectedPackFile);
         }
 
         if (step3Price) {
@@ -1136,11 +1281,17 @@
                         <span>Mật khẩu (đã che): <strong class="mono">${API.escapeHtml(item.masked_password || "***")}</strong></span>
                     </div>
                 `
-                : `
-                    <div class="seller-masked-row">
-                        <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
-                    </div>
-                `;
+                : (item.has_file
+                    ? `
+                        <div class="seller-masked-row">
+                            <span>Tệp đã upload: <strong class="mono">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(item.pack_file_size)})</span>
+                        </div>
+                    `
+                    : `
+                        <div class="seller-masked-row">
+                            <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
+                        </div>
+                    `);
             return `
                 <div class="history-item" style="align-items:flex-start;">
                     <div style="flex:1; min-width:210px;">
@@ -1464,8 +1615,45 @@
             });
         });
 
-        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle", "sellerPackDelivery"].forEach(id => {
+        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle"].forEach(id => {
             document.getElementById(id)?.addEventListener("input", updateSellerWizardVisibility);
+        });
+
+        // Dropzone & chọn tệp Custom Pack
+        const packDropzone = document.getElementById("sellerPackDropzone");
+        const packFileInput = document.getElementById("sellerPackFile");
+        const packChangeBtn = document.getElementById("sellerPackChangeBtn");
+
+        packDropzone?.addEventListener("click", (e) => {
+            if (e.target.closest("#sellerPackChangeBtn")) return;
+            packFileInput?.click();
+        });
+        packDropzone?.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                packFileInput?.click();
+            }
+        });
+        packChangeBtn?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            packFileInput?.click();
+        });
+        packFileInput?.addEventListener("change", (e) => {
+            const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+            if (file) setSelectedPackFile(file);
+        });
+        packDropzone?.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            packDropzone.classList.add("drag-over");
+        });
+        packDropzone?.addEventListener("dragleave", () => {
+            packDropzone.classList.remove("drag-over");
+        });
+        packDropzone?.addEventListener("drop", (e) => {
+            e.preventDefault();
+            packDropzone.classList.remove("drag-over");
+            const file = e.dataTransfer?.files && e.dataTransfer.files[0] ? e.dataTransfer.files[0] : null;
+            if (file) setSelectedPackFile(file);
         });
 
         document.getElementById("sellerPriceVnd")?.addEventListener("input", (e) => {
@@ -1503,6 +1691,11 @@
                 return;
             }
 
+            if (selectedSellerCategory === "CUSTOM_PACK" && !selectedPackFile) {
+                API.showToast("Vui lòng chọn tệp Custom Pack để tải lên!", "error");
+                return;
+            }
+
             const payload = {
                 category: selectedSellerCategory,
                 price_vnd: priceVnd,
@@ -1514,15 +1707,18 @@
                 payload.title = String(document.getElementById("sellerAccTitle")?.value || "").trim() || "Acc Minecraft Premium";
             } else {
                 payload.title = String(document.getElementById("sellerPackTitle")?.value || "").trim();
-                payload.delivery_content = String(document.getElementById("sellerPackDelivery")?.value || "").trim();
                 payload.description = String(document.getElementById("sellerPackDesc")?.value || "").trim();
             }
 
             const btn = document.getElementById("sellerSubmitBtn");
             const orig = btn.textContent;
             btn.disabled = true;
-            btn.textContent = "Đang đăng bán...";
+            btn.textContent = selectedSellerCategory === "CUSTOM_PACK" ? "Đang upload tệp Custom Pack..." : "Đang đăng bán...";
             try {
+                if (selectedSellerCategory === "CUSTOM_PACK") {
+                    payload.file_id = await uploadCustomPackFile(selectedPackFile);
+                }
+
                 const res = await API.request("/api/seller/listings", {
                     method: "POST",
                     body: payload
@@ -1531,15 +1727,19 @@
                     API.showToast(res.data?.message || "Đăng bán thất bại!", "error");
                     return;
                 }
+                setPackUploadProgress(true, 100, "Hoàn tất!");
                 API.showToast(res.data.message || "Đăng bán thành công!", "success");
-                // Xóa sạch form nhập ngay lập tức để không giữ lại mật khẩu trong DOM!
+                // Xóa sạch form nhập ngay lập tức để không giữ lại mật khẩu/tệp trong DOM!
                 document.getElementById("sellerCreateForm")?.reset();
+                setSelectedPackFile(null);
+                setPackUploadProgress(false, 0, "");
                 sellerPriceCoinTouched = false;
                 selectedSellerCategory = "";
                 updateSellerWizardVisibility();
                 await refreshSellerListings();
-            } catch (_) {
-                API.showToast("Có lỗi xảy ra khi đăng bán sản phẩm!", "error");
+            } catch (err) {
+                API.showToast(err?.message || "Có lỗi xảy ra khi đăng bán sản phẩm!", "error");
+                setPackUploadProgress(false, 0, "");
             } finally {
                 if (btn && document.body.contains(btn)) {
                     btn.disabled = false;
