@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TovaCore Store — Plugin All-in-One cho Paper &amp; Folia 26.3</title>
-    <meta name="description" content="Cửa hàng chính thức TovaCore v1.2.4 — Bộ 15 module tối ưu Paper/Folia 26.3, thanh toán Coin hoặc VietQR cấp Key tự động 24/7.">
+    <title>TovaStore — Plugin TovaCore, Acc Premium &amp; Custom Pack Minecraft</title>
+    <meta name="description" content="TovaStore — Cửa hàng chính thức Plugin TovaCore, Acc Minecraft Premium và Custom Pack. Thanh toán Coin hoặc VietQR tự động 24/7.">
     <link rel="icon" type="image/png" href="./assets/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,18 +18,19 @@
         <div class="container nav-inner">
             <a href="./index.html" class="brand">
                 <div class="brand-logo-wrap">
-                    <img src="./assets/tovacore-logo.png" alt="TovaCore Logo" class="brand-logo-img">
+                    <img src="./assets/tovacore-logo.png" alt="TovaStore Logo" class="brand-logo-img">
                 </div>
                 <div>
-                    <span class="brand-name">TovaCore</span>
-                    <span class="brand-sub">OFFICIAL PLUGIN STORE</span>
+                    <span class="brand-name">TovaStore</span>
+                    <span class="brand-sub">OFFICIAL MINECRAFT STORE</span>
                 </div>
             </a>
 
             <nav class="nav-links" aria-label="Điều hướng chính">
-                <a href="#modules">15 Module</a>
+                <a href="#modules">Tính Năng</a>
                 <a href="#pricing">Bảng Giá Key</a>
-                <a href="#payment-guide">Thanh Toán</a>
+                <a href="#acc-premium" id="navAccPremiumLink" style="display: none;">Acc Premium</a>
+                <a href="#custom-packs" id="navCustomPackLink" style="display: none;">Custom Pack</a>
                 <a href="./panel.html" data-require-auth="panel">Panel Khách Hàng</a>
                 <a href="https://discord.gg/ngQRYNXwm2" target="_blank" rel="noopener noreferrer"><svg class="tova-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Hỗ Trợ</a>
             </nav>
@@ -105,6 +106,36 @@
             </div>
         </section>
 
+        <!-- ACC PREMIUM MARKETPLACE SECTION (Tự hiện khi Seller đăng bán Acc Premium) -->
+        <section class="section" id="acc-premium" style="display: none;">
+            <div class="container">
+                <div class="section-header reveal-up">
+                    <span class="section-kicker">Tài Khoản Bản Quyền</span>
+                    <h2 class="section-title">Acc Minecraft Premium</h2>
+                    <p class="section-sub">
+                        Gmail &amp; Mật khẩu được <strong>bảo mật tuyệt đối</strong> trên hệ thống — chỉ tự động mở khóa cho riêng bạn ngay sau khi thanh toán thành công!
+                    </p>
+                </div>
+
+                <div class="pricing-grid" id="accPremiumGrid"></div>
+            </div>
+        </section>
+
+        <!-- CUSTOM PACK MARKETPLACE SECTION (Tự hiện khi Seller đăng bán Custom Pack) -->
+        <section class="section" id="custom-packs" style="display: none;">
+            <div class="container">
+                <div class="section-header reveal-up">
+                    <span class="section-kicker">Tài Nguyên Độc Quyền</span>
+                    <h2 class="section-title">Custom Pack &amp; Setup</h2>
+                    <p class="section-sub">
+                        Các gói Resource Pack, Config &amp; Setup tùy biến từ Seller được xác minh — giao nội dung tự động ngay sau khi thanh toán.
+                    </p>
+                </div>
+
+                <div class="pricing-grid" id="customPacksGrid"></div>
+            </div>
+        </section>
+
         <!-- PAYMENT HIGHLIGHTS -->
         <section class="section" id="payment-guide">
             <div class="container">
@@ -146,9 +177,9 @@
     <!-- FOOTER -->
     <footer class="footer reveal-up">
         <div class="container">
-            <p>© 2026 <strong>TovaCore Store</strong> — Cửa hàng Plugin Minecraft TovaCore v1.2.4.</p>
+            <p>© 2026 <strong>TovaStore</strong> — Cửa hàng Plugin TovaCore, Acc Premium &amp; Custom Pack Minecraft.</p>
             <p style="margin-top: 6px;">
-                Paper &amp; Folia 26.3 • 15 Module All-in-One • Hỗ trợ thanh toán tự động VietQR &amp; Thẻ cào •
+                Paper &amp; Folia 26.3 • Thanh toán tự động VietQR, payOS &amp; Thẻ cào •
                 <a href="https://discord.gg/ngQRYNXwm2" target="_blank" rel="noopener noreferrer" style="color: var(--gold); font-weight: 700;"><svg class="tova-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> Hỗ Trợ Discord</a>
             </p>
         </div>

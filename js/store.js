@@ -1,5 +1,5 @@
 /**
- * Logic Trang Cửa Hàng TovaCore Store (index.html)
+ * Logic Trang Cửa Hàng TovaStore (index.html)
  * - Hiển thị 15 module TovaCore v1.2.4 & Bảng giá Key (VNĐ + Coin)
  * - Bắt buộc đăng nhập trước khi mua (tự nhớ đúng gói đang chọn sau khi đăng nhập)
  * - Hỗ trợ 2 phương thức thanh toán: Ví Coin (kèm cảnh báo thiếu Coin) & Mua nhanh bằng Bank VietQR
@@ -27,8 +27,13 @@
     ];
 
     let currentUser = null;
-    let pendingAction = null; // { type: "buy", planId } | { type: "panel" }
+    let pendingAction = null; // { type: "buy", planId } | { type: "buy_listing", listingId } | { type: "panel" }
     let authCheckDone = false;
+    let marketplaceListings = [];
+
+    function getListingById(listingId) {
+        return marketplaceListings.find(l => Number(l.id) === Number(listingId)) || null;
+    }
 
     function getPlanById(planId) {
         return (CFG.PLANS || []).find(p => p.id === planId) || null;
@@ -111,6 +116,88 @@
         API.ScrollReveal?.observe(grid);
     }
 
+    function renderMarketplace(preserveVisible = false) {
+        const accSection = document.getElementById("acc-premium");
+        const accGrid = document.getElementById("accPremiumGrid");
+        const accNavLink = document.getElementById("navAccPremiumLink");
+
+        const packSection = document.getElementById("custom-packs");
+        const packGrid = document.getElementById("customPacksGrid");
+        const packNavLink = document.getElementById("navCustomPackLink");
+
+        const accList = marketplaceListings.filter(x => x.category === "ACC_PREMIUM");
+        const packList = marketplaceListings.filter(x => x.category === "CUSTOM_PACK");
+
+        if (accNavLink) accNavLink.style.display = accList.length ? "" : "none";
+        if (packNavLink) packNavLink.style.display = packList.length ? "" : "none";
+
+        if (accSection && accGrid) {
+            if (!accList.length) {
+                accSection.style.display = "none";
+                accGrid.innerHTML = "";
+            } else {
+                accSection.style.display = "block";
+                const alreadyVis = preserveVisible && accGrid.querySelector(".plan-card.is-visible");
+                const revealCls = alreadyVis ? "reveal-up is-visible" : "reveal-up";
+                accGrid.innerHTML = accList.map((item, idx) => `
+                    <article class="plan-card mp-item-card ${revealCls}" data-reveal-delay="${(idx % 4) * 65}">
+                        <span class="plan-badge">ACC PREMIUM</span>
+                        <div>
+                            <h3 class="plan-name">${API.escapeHtml(item.title || "Acc Minecraft Premium")}</h3>
+                            <p class="plan-duration">Người bán: <strong>${API.escapeHtml(item.seller_name || "Seller")}</strong></p>
+                            <div class="plan-price-vnd">${API.formatVnd(item.price_vnd)}</div>
+                            <div class="plan-price-coin">Hoặc ${API.formatCoin(item.price_coin)}</div>
+                            ${item.description ? `<p class="mp-item-desc">${API.escapeHtml(item.description)}</p>` : ""}
+                            <div class="mp-lock-pill">
+                                ${API.icon("lock")} Gmail &amp; Mật khẩu ẩn hoàn toàn — tự mở sau khi mua
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-block" data-buy-listing="${Number(item.id)}">
+                            Mua Acc Ngay
+                        </button>
+                    </article>
+                `).join("");
+                accGrid.querySelectorAll("[data-buy-listing]").forEach(btn => {
+                    btn.addEventListener("click", () => handleBuyListingClick(Number(btn.dataset.buyListing)));
+                });
+                API.ScrollReveal?.observe(accSection);
+            }
+        }
+
+        if (packSection && packGrid) {
+            if (!packList.length) {
+                packSection.style.display = "none";
+                packGrid.innerHTML = "";
+            } else {
+                packSection.style.display = "block";
+                const alreadyVis = preserveVisible && packGrid.querySelector(".plan-card.is-visible");
+                const revealCls = alreadyVis ? "reveal-up is-visible" : "reveal-up";
+                packGrid.innerHTML = packList.map((item, idx) => `
+                    <article class="plan-card mp-item-card ${revealCls}" data-reveal-delay="${(idx % 4) * 65}">
+                        <span class="plan-badge">CUSTOM PACK</span>
+                        <div>
+                            <h3 class="plan-name">${API.escapeHtml(item.title || "Custom Pack")}</h3>
+                            <p class="plan-duration">Người bán: <strong>${API.escapeHtml(item.seller_name || "Seller")}</strong></p>
+                            <div class="plan-price-vnd">${API.formatVnd(item.price_vnd)}</div>
+                            <div class="plan-price-coin">Hoặc ${API.formatCoin(item.price_coin)}</div>
+                            ${item.description ? `<p class="mp-item-desc">${API.escapeHtml(item.description)}</p>` : ""}
+                            <div class="mp-lock-pill">
+                                ${API.icon("lock")} Link tải &amp; nội dung chỉ mở sau khi thanh toán
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-block" data-buy-listing="${Number(item.id)}">
+                            Mua Pack Ngay
+                        </button>
+                    </article>
+                `).join("");
+                packGrid.querySelectorAll("[data-buy-listing]").forEach(btn => {
+                    btn.addEventListener("click", () => handleBuyListingClick(Number(btn.dataset.buyListing)));
+                });
+                API.ScrollReveal?.observe(packSection);
+            }
+        }
+    }
+
     function renderNavbar() {
         const actions = document.getElementById("navActions");
         if (!actions) return;
@@ -125,11 +212,16 @@
             return;
         }
 
+        const sellerBtnHtml = currentUser.is_seller
+            ? `<a href="./panel.html?tab=seller" class="btn btn-outline btn-sm">${API.icon("store")} Seller</a>`
+            : "";
+
         actions.innerHTML = `
             <a href="./panel.html?tab=topup" class="coin-pill" title="Nạp thêm Coin">
                 ${API.icon("coin")} <span class="mono">${Number(currentUser.coin_balance || 0).toLocaleString("vi-VN")}</span> Coin
             </a>
-            <a href="./panel.html" class="btn btn-primary btn-sm">Panel Key</a>
+            ${sellerBtnHtml}
+            <a href="./panel.html" class="btn btn-primary btn-sm">Panel</a>
             <button type="button" class="btn btn-ghost btn-sm" id="navLogoutBtn">Đăng xuất</button>
         `;
         document.getElementById("navLogoutBtn").addEventListener("click", async () => {
@@ -180,14 +272,23 @@
                 banner.innerHTML = `Bạn đang chọn <strong>${label}</strong>. Vui lòng <strong>đăng nhập hoặc đăng ký tài khoản</strong> trước để hệ thống lưu đúng Key &amp; Coin vào tài khoản của bạn, <strong>tránh mất tiền oan</strong>!`;
                 banner.style.display = "block";
             }
-        } else if (action && action.type === "panel") {
-            title.textContent = "Đăng nhập để mở Panel Key";
+        } else if (action && action.type === "buy_listing") {
+            const item = getListingById(action.listingId);
+            const catLabel = item?.category === "ACC_PREMIUM" ? "Acc Premium" : "Custom Pack";
+            title.textContent = `Đăng nhập trước khi mua ${catLabel}`;
             if (banner) {
-                banner.innerHTML = `Bạn cần <strong>đăng nhập hoặc đăng ký tài khoản</strong> trước khi truy cập <strong>Panel Quản Lý Key</strong> để tránh mất tiền oan và đồng bộ đúng Key của riêng bạn!`;
+                const label = item ? `${API.escapeHtml(item.title)} (${API.formatVnd(item.price_vnd)})` : catLabel;
+                banner.innerHTML = `Bạn đang chọn <strong>${label}</strong>. Vui lòng <strong>đăng nhập hoặc đăng ký tài khoản TovaStore</strong> để nhận thông tin tài khoản an toàn vào mục Đã mua!`;
+                banner.style.display = "block";
+            }
+        } else if (action && action.type === "panel") {
+            title.textContent = "Đăng nhập để mở Panel";
+            if (banner) {
+                banner.innerHTML = `Bạn cần <strong>đăng nhập hoặc đăng ký tài khoản</strong> trước khi truy cập <strong>Panel Khách Hàng</strong> để tránh mất tiền oan và đồng bộ đúng dữ liệu của riêng bạn!`;
                 banner.style.display = "block";
             }
         } else if (banner) {
-            title.textContent = mode === "register" ? "Tạo tài khoản TovaCore" : "Đăng nhập tài khoản";
+            title.textContent = mode === "register" ? "Tạo tài khoản TovaStore" : "Đăng nhập TovaStore";
             banner.style.display = "none";
         }
 
@@ -206,9 +307,11 @@
         closeAuthModal();
         renderNavbar();
 
-        // Đồng bộ lại danh sách gói theo tài khoản + IP vừa đăng nhập (ẩn gói dùng thử ngay nếu acc/IP đã dùng)
+        // Đồng bộ lại danh sách gói & sản phẩm theo tài khoản + IP vừa đăng nhập
         const cfgData = await API.loadPublicConfig(true);
+        marketplaceListings = Array.isArray(cfgData?.marketplace?.listings) ? cfgData.marketplace.listings : [];
         renderPricing(true);
+        renderMarketplace(true);
 
         const nextAction = pendingAction;
         pendingAction = null;
@@ -216,6 +319,15 @@
         if (!nextAction) return;
         if (nextAction.type === "panel") {
             window.location.href = "./panel.html";
+            return;
+        }
+        if (nextAction.type === "buy_listing") {
+            const foundItem = getListingById(nextAction.listingId);
+            if (!foundItem) {
+                API.showToast("Sản phẩm này vừa hết hàng hoặc đã bị gỡ!", "error");
+                return;
+            }
+            openListingCheckoutModal(foundItem.id);
             return;
         }
         if (nextAction.type === "buy") {
@@ -556,6 +668,234 @@
         }
     }
 
+    // ==================== CHECKOUT MODAL CHO ACC PREMIUM / CUSTOM PACK ====================
+
+    function handleBuyListingClick(listingId) {
+        const item = getListingById(listingId);
+        if (!item) {
+            API.showToast("Sản phẩm này không còn khả dụng!", "error");
+            return;
+        }
+        if (!currentUser) {
+            openAuthModal("login", { type: "buy_listing", listingId: item.id });
+            return;
+        }
+        openListingCheckoutModal(item.id);
+    }
+
+    function openListingCheckoutModal(listingId) {
+        const item = getListingById(listingId);
+        if (!item || !currentUser) return;
+
+        const body = document.getElementById("checkoutModalBody");
+        const title = document.getElementById("checkoutModalTitle");
+        const catLabel = item.category === "ACC_PREMIUM" ? "Acc Premium" : "Custom Pack";
+        title.textContent = `Mua ${catLabel}`;
+
+        const costCoin = Number(item.price_coin || API.vndToCoin(item.price_vnd));
+        const userCoins = Number(currentUser.coin_balance || 0);
+        const hasEnoughCoin = userCoins >= costCoin;
+        const shortfallCoin = Math.max(0, costCoin - userCoins);
+        const rate = Number(CFG.COIN_RATE_VND || 1);
+        const suggestedTopupVnd = Math.max(10000, Math.ceil((shortfallCoin * rate) / 1000) * 1000);
+
+        const coinActionHtml = hasEnoughCoin
+            ? `<button type="button" class="btn btn-primary btn-block" id="btnBuyListingCoin">Thanh toán ngay (${API.formatCoin(costCoin)})</button>`
+            : `
+                <div class="alert-box alert-warn" style="margin-bottom: 10px;">
+                    Số dư ví còn thiếu <strong>${API.formatCoin(shortfallCoin)}</strong> để mua sản phẩm này.
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <a href="./panel.html?tab=topup&amount=${suggestedTopupVnd}" class="btn btn-outline btn-sm btn-block">Nạp thêm Coin</a>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSwitchListingBank">Mua nhanh Bank</button>
+                </div>
+            `;
+
+        body.innerHTML = `
+            <div class="bank-info-list" style="margin-bottom: 16px;">
+                <div class="bank-row">
+                    <span class="bank-row-label">Sản phẩm</span>
+                    <span class="bank-row-val">${API.escapeHtml(item.title)}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Loại</span>
+                    <span class="bank-row-val"><span class="plan-chip">${API.escapeHtml(catLabel)}</span></span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Giá thanh toán</span>
+                    <span class="bank-row-val" style="color:var(--gold);">${API.formatVnd(item.price_vnd)} / ${API.formatCoin(costCoin)}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Số dư ví hiện tại</span>
+                    <span class="bank-row-val mono">${API.formatCoin(userCoins)}</span>
+                </div>
+            </div>
+
+            <div class="alert-box alert-warn" style="margin-bottom: 14px;">
+                ${API.icon("lock")} ${item.category === "ACC_PREMIUM"
+                    ? "Gmail &amp; Mật khẩu của Acc Premium sẽ được <strong>mở khóa đầy đủ ngay lập tức</strong> sau khi thanh toán thành công và lưu riêng trong Panel của bạn."
+                    : "Nội dung / Link tải Custom Pack sẽ tự động hiển thị ngay sau khi thanh toán thành công!"}
+            </div>
+
+            <div class="pay-method-card">
+                <div class="pay-method-head">
+                    <h3>${API.icon("coin")} 1. Thanh toán bằng Ví Coin</h3>
+                    <span class="plan-chip">${API.formatCoin(costCoin)}</span>
+                </div>
+                ${coinActionHtml}
+            </div>
+
+            <div class="pay-method-card" style="margin-bottom: 0;">
+                <div class="pay-method-head">
+                    <h3>${API.icon("bank")} 2. Mua nhanh bằng Bank (VietQR)</h3>
+                    <span class="plan-chip">${API.formatVnd(item.price_vnd)}</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+                    Hệ thống tự động giữ chỗ sản phẩm trong 15 phút để bạn chuyển khoản — thanh toán xong mở khóa tài khoản ngay!
+                </p>
+                <button type="button" class="btn btn-outline btn-block" id="btnBuyListingBank">
+                    Tạo mã VietQR Mua Ngay (${API.formatVnd(item.price_vnd)})
+                </button>
+            </div>
+        `;
+
+        document.getElementById("btnBuyListingCoin")?.addEventListener("click", (e) => executeListingCoinBuy(item, e.currentTarget));
+        document.getElementById("btnSwitchListingBank")?.addEventListener("click", (e) => executeListingBankBuy(item, e.currentTarget));
+        document.getElementById("btnBuyListingBank")?.addEventListener("click", (e) => executeListingBankBuy(item, e.currentTarget));
+        document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    async function refreshPublicMarketplace() {
+        const res = await API.request("/api/marketplace/listings", { silentAuthCheck: true });
+        if (res.ok && res.data?.success && Array.isArray(res.data.listings)) {
+            marketplaceListings = res.data.listings;
+            renderMarketplace(true);
+        }
+    }
+
+    async function executeListingCoinBuy(item, btn) {
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Đang xử lý đơn hàng...";
+        try {
+            const res = await API.request("/api/marketplace/buy/coin", {
+                method: "POST",
+                body: { listing_id: item.id }
+            });
+            if (!res.ok || !res.data?.success) {
+                if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
+                    currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
+                    renderNavbar();
+                    openListingCheckoutModal(item.id);
+                } else if (res.status === 409) {
+                    await refreshPublicMarketplace();
+                    closeCheckoutModal();
+                }
+                API.showToast(res.data?.message || "Thanh toán thất bại!", "error");
+                return;
+            }
+
+            currentUser.coin_balance = Number(res.data.coin_balance ?? 0);
+            renderNavbar();
+            await refreshPublicMarketplace();
+            API.showToast("Mua thành công! Thông tin đã được mở khóa.", "success");
+
+            const bought = res.data.item || {};
+            const body = document.getElementById("checkoutModalBody");
+            if (bought.category === "ACC_PREMIUM") {
+                body.innerHTML = `
+                    <div style="text-align:center; padding: 8px 4px;">
+                        <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
+                        <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Mua Acc Premium thành công!</h3>
+                        <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:14px;">
+                            Dưới đây là thông tin đăng nhập đầy đủ của <strong>${API.escapeHtml(bought.title || "Acc Premium")}</strong> (cũng đã được lưu tại mục <b>Panel → Đã mua</b>).
+                        </p>
+                        <div class="bank-info-list" style="margin-bottom:16px; text-align:left;">
+                            <div class="bank-row">
+                                <span class="bank-row-label">Gmail Acc</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="color:var(--gold);">${API.escapeHtml(bought.account_email || "")}</span>
+                                    <button type="button" class="btn btn-outline btn-sm" id="copyBoughtAccEmail">Copy</button>
+                                </span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="bank-row-label">Mật khẩu</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="color:var(--gold);">${API.escapeHtml(bought.account_password || "")}</span>
+                                    <button type="button" class="btn btn-primary btn-sm" id="copyBoughtAccPass">Copy</button>
+                                </span>
+                            </div>
+                        </div>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Mở Panel → Đã mua</a>
+                    </div>
+                `;
+                document.getElementById("copyBoughtAccEmail")?.addEventListener("click", () => API.copyToClipboard(bought.account_email || "", "Gmail Acc Premium"));
+                document.getElementById("copyBoughtAccPass")?.addEventListener("click", () => API.copyToClipboard(bought.account_password || "", "Mật khẩu Acc Premium"));
+            } else {
+                body.innerHTML = `
+                    <div style="text-align:center; padding: 8px 4px;">
+                        <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
+                        <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Mua Custom Pack thành công!</h3>
+                        <div class="bank-info-list" style="margin:14px 0 16px; text-align:left;">
+                            <div class="bank-row">
+                                <span class="bank-row-label">Nội dung / Link</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="word-break:break-all;">${API.escapeHtml(bought.delivery_content || "")}</span>
+                                    <button type="button" class="btn btn-primary btn-sm" id="copyBoughtPack">Copy</button>
+                                </span>
+                            </div>
+                        </div>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Mở Panel → Đã mua</a>
+                    </div>
+                `;
+                document.getElementById("copyBoughtPack")?.addEventListener("click", () => API.copyToClipboard(bought.delivery_content || "", "Nội dung Custom Pack"));
+            }
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi mua sản phẩm!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+    }
+
+    async function executeListingBankBuy(item, btn) {
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Đang tạo mã VietQR...";
+        try {
+            const res = await API.request("/orders/bank", {
+                method: "POST",
+                body: { order_type: "BUY_LISTING", listing_id: item.id }
+            });
+            if (!res.ok || !res.data?.success || !res.data.order) {
+                if (res.status === 409) {
+                    await refreshPublicMarketplace();
+                    closeCheckoutModal();
+                }
+                API.showToast(res.data?.message || "Không thể tạo đơn VietQR!", "error");
+                return;
+            }
+            closeCheckoutModal();
+            await refreshPublicMarketplace();
+            API.QrModal.open(res.data.order, async (_order, newBal) => {
+                if (currentUser && Number.isFinite(Number(newBal))) {
+                    currentUser.coin_balance = Number(newBal);
+                    renderNavbar();
+                }
+                await refreshPublicMarketplace();
+            });
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi tạo đơn VietQR!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+    }
+
     // ==================== BIND EVENTS & INIT ====================
 
     function bindStaticEvents() {
@@ -658,7 +998,8 @@
         renderPricing(true);
         bindStaticEvents();
 
-        await API.loadPublicConfig();
+        const cfgData = await API.loadPublicConfig();
+        marketplaceListings = Array.isArray(cfgData?.marketplace?.listings) ? cfgData.marketplace.listings : [];
         API.GoogleAuth.mount("#authModal .google-btn-slot", onAuthCompleted, showAuthError);
         if (CFG.PLUGIN && CFG.PLUGIN.version) {
             const pill = document.getElementById("heroVersionPill");
@@ -667,6 +1008,7 @@
             }
         }
         renderPricing(true);
+        renderMarketplace(true);
 
         currentUser = await API.getMe();
         authCheckDone = true;

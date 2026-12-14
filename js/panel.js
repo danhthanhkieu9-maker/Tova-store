@@ -12,6 +12,10 @@
     let currentUser = null;
     let publicConfig = null;
     let userKeys = [];
+    let userPurchases = [];
+    let sellerListings = [];
+    let selectedSellerCategory = "";
+    let sellerPriceCoinTouched = false;
     let historyLogs = [];
     let historyOrders = [];
     let cardFeesList = [];
@@ -21,6 +25,7 @@
     let cardPollCount = 0;
     let trialExpiryTimer = null;
     const revealedKeys = new Set();
+    const revealedPurchases = new Set();
 
     const DEFAULT_CARD_TELCOS = ["VIETTEL", "VINAPHONE", "MOBIFONE", "ZING", "GATE", "GARENA"];
     const DEFAULT_CARD_AMOUNTS = [10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000];
@@ -78,8 +83,23 @@
         }
     }
 
+    function syncSellerTabVisibility() {
+        const sellerTabBtn = document.getElementById("sellerTabBtn");
+        if (!sellerTabBtn) return;
+        const isSeller = Boolean(currentUser && currentUser.is_seller === true);
+        sellerTabBtn.style.display = isSeller ? "inline-flex" : "none";
+        if (!isSeller) {
+            const sellerPane = document.getElementById("tab-seller");
+            if (sellerPane && sellerPane.classList.contains("active")) {
+                switchPanelTab("keys");
+            }
+        }
+    }
+
     function switchPanelTab(tabName) {
-        const valid = ["keys", "topup", "history"].includes(tabName) ? tabName : "keys";
+        const isSeller = Boolean(currentUser && currentUser.is_seller === true);
+        const allowed = isSeller ? ["keys", "purchases", "topup", "history", "seller"] : ["keys", "purchases", "topup", "history"];
+        const valid = allowed.includes(tabName) ? tabName : "keys";
         document.querySelectorAll("[data-panel-tab]").forEach(btn => {
             btn.classList.toggle("active", btn.dataset.panelTab === valid);
         });
@@ -87,6 +107,9 @@
             sec.classList.toggle("active", sec.id === `tab-${valid}`);
         });
         API.ScrollReveal?.observe(document.getElementById(`tab-${valid}`) || document);
+        if (valid === "seller" && isSeller) {
+            refreshSellerListings();
+        }
     }
 
     // ==================== TAB 1: TẢI PLUGIN & DANH SÁCH KEY ====================
@@ -946,12 +969,235 @@
         }
     }
 
+    // ==================== TAB 1B: ĐÃ MUA (ACC PREMIUM / CUSTOM PACK) ====================
+
+    function renderPurchases() {
+        const container = document.getElementById("purchasesContainer");
+        const badge = document.getElementById("purchasesCountBadge");
+        if (badge) badge.textContent = String(userPurchases.length);
+        if (!container) return;
+
+        if (!userPurchases.length) {
+            container.innerHTML = `
+                <div class="empty-state reveal-up is-visible">
+                    <h3>Bạn chưa mua Acc Premium hay Custom Pack nào</h3>
+                    <p>Thông tin Gmail &amp; Mật khẩu Acc Premium sau khi mua sẽ được mở khóa đầy đủ và lưu riêng tại đây.</p>
+                    <a href="./index.html#acc-premium" class="btn btn-primary">Xem sản phẩm trên TovaStore</a>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = `<div class="keys-grid">${userPurchases.map(item => {
+            const isRevealed = revealedPurchases.has(item.id);
+            const isAcc = item.category === "ACC_PREMIUM";
+            const badgeText = isAcc ? "ACC PREMIUM" : "CUSTOM PACK";
+
+            let secretBlockHtml = "";
+            if (isAcc) {
+                const emailText = isRevealed ? (item.account_email || "") : "••••••••@••••.com";
+                const passText = isRevealed ? (item.account_password || "") : "••••••••••••";
+                secretBlockHtml = `
+                    <div class="purchase-secret-stack">
+                        <div class="key-secret-box">
+                            <div style="min-width:0;">
+                                <div class="expiry-label" style="margin-bottom:2px;">Gmail Acc</div>
+                                <span class="key-code-text">${API.escapeHtml(emailText)}</span>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" data-copy-p-email="${Number(item.id)}">Copy</button>
+                        </div>
+                        <div class="key-secret-box">
+                            <div style="min-width:0;">
+                                <div class="expiry-label" style="margin-bottom:2px;">Mật khẩu</div>
+                                <span class="key-code-text">${API.escapeHtml(passText)}</span>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" data-copy-p-pass="${Number(item.id)}">Copy</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const contentText = isRevealed ? (item.delivery_content || "") : "••••••••••••••••••••";
+                secretBlockHtml = `
+                    <div class="key-secret-box">
+                        <div style="min-width:0;">
+                            <div class="expiry-label" style="margin-bottom:2px;">Nội dung / Link tải</div>
+                            <span class="key-code-text">${API.escapeHtml(contentText)}</span>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" data-copy-p-pack="${Number(item.id)}">Copy</button>
+                    </div>
+                `;
+            }
+
+            return `
+                <article class="key-card reveal-up is-visible">
+                    <div class="key-card-top">
+                        <div class="product-tag">${API.icon(isAcc ? "crown" : "box")} ${API.escapeHtml(item.title || badgeText)}</div>
+                        <span class="plan-chip">${badgeText}</span>
+                    </div>
+                    ${secretBlockHtml}
+                    <div class="key-expiry-grid">
+                        <div class="expiry-box">
+                            <div class="expiry-label">Ngày mua</div>
+                            <div class="expiry-value mono">${API.escapeHtml(API.formatDateTimeVN(item.sold_at))}</div>
+                        </div>
+                        <div class="expiry-box">
+                            <div class="expiry-label">Giá đã thanh toán</div>
+                            <div class="expiry-value">${API.formatVnd(item.price_vnd)}</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-block" data-toggle-purchase="${Number(item.id)}">
+                        ${isRevealed ? "Ẩn thông tin đăng nhập" : "Hiện đầy đủ Gmail & Mật khẩu"}
+                    </button>
+                </article>
+            `;
+        }).join("")}</div>`;
+
+        container.querySelectorAll("[data-toggle-purchase]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const id = Number(btn.dataset.togglePurchase);
+                if (revealedPurchases.has(id)) revealedPurchases.delete(id);
+                else revealedPurchases.add(id);
+                renderPurchases();
+            });
+        });
+        container.querySelectorAll("[data-copy-p-email]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const it = userPurchases.find(x => Number(x.id) === Number(btn.dataset.copyPEmail));
+                if (it) API.copyToClipboard(it.account_email || "", "Gmail Acc Premium");
+            });
+        });
+        container.querySelectorAll("[data-copy-p-pass]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const it = userPurchases.find(x => Number(x.id) === Number(btn.dataset.copyPPass));
+                if (it) API.copyToClipboard(it.account_password || "", "Mật khẩu Acc Premium");
+            });
+        });
+        container.querySelectorAll("[data-copy-p-pack]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const it = userPurchases.find(x => Number(x.id) === Number(btn.dataset.copyPPack));
+                if (it) API.copyToClipboard(it.delivery_content || "", "Nội dung Custom Pack");
+            });
+        });
+    }
+
+    // ==================== TAB 4: SELLER WIZARD & QUẢN LÝ BÀI ĐĂNG ====================
+
+    function updateSellerWizardVisibility() {
+        const step2Acc = document.getElementById("sellerStep2Acc");
+        const step2Pack = document.getElementById("sellerStep2Pack");
+        const step3Price = document.getElementById("sellerStep3Price");
+
+        document.querySelectorAll("[data-seller-cat]").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.sellerCat === selectedSellerCategory);
+        });
+
+        if (step2Acc) step2Acc.style.display = selectedSellerCategory === "ACC_PREMIUM" ? "block" : "none";
+        if (step2Pack) step2Pack.style.display = selectedSellerCategory === "CUSTOM_PACK" ? "block" : "none";
+
+        let step2Ready = false;
+        if (selectedSellerCategory === "ACC_PREMIUM") {
+            const em = String(document.getElementById("sellerAccEmail")?.value || "").trim();
+            const pw = String(document.getElementById("sellerAccPassword")?.value || "").trim();
+            step2Ready = em.includes("@") && em.length >= 5 && pw.length >= 3;
+        } else if (selectedSellerCategory === "CUSTOM_PACK") {
+            const t = String(document.getElementById("sellerPackTitle")?.value || "").trim();
+            const d = String(document.getElementById("sellerPackDelivery")?.value || "").trim();
+            step2Ready = t.length >= 3 && d.length >= 3;
+        }
+
+        if (step3Price) {
+            step3Price.style.display = step2Ready ? "block" : "none";
+        }
+    }
+
+    function renderSellerListings() {
+        const container = document.getElementById("sellerListingsContainer");
+        const badge = document.getElementById("sellerCountBadge");
+        if (badge) badge.textContent = String(sellerListings.length);
+        if (!container) return;
+
+        if (!sellerListings.length) {
+            container.innerHTML = `<div class="empty-state" style="padding:26px;"><p style="margin:0;">Bạn chưa đăng bán sản phẩm nào. Hãy chọn loại ở Bước 1 để bắt đầu!</p></div>`;
+            return;
+        }
+
+        const statusBadge = (st) => {
+            if (st === "SOLD") return `<span class="card-status-badge card-status-success">Đã bán</span>`;
+            if (st === "RESERVED") return `<span class="card-status-badge card-status-pending">Đang giữ đơn</span>`;
+            return `<span class="plan-chip">Đang bán</span>`;
+        };
+
+        container.innerHTML = `<div class="history-list">${sellerListings.map(item => {
+            const isAcc = item.category === "ACC_PREMIUM";
+            const maskedInfoHtml = isAcc
+                ? `
+                    <div class="seller-masked-row">
+                        <span>Gmail (đã che): <strong class="mono">${API.escapeHtml(item.masked_email || "***")}</strong></span>
+                        <span>Mật khẩu (đã che): <strong class="mono">${API.escapeHtml(item.masked_password || "***")}</strong></span>
+                    </div>
+                `
+                : `
+                    <div class="seller-masked-row">
+                        <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
+                    </div>
+                `;
+            return `
+                <div class="history-item" style="align-items:flex-start;">
+                    <div style="flex:1; min-width:210px;">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:14.5px;">
+                            <span>${API.escapeHtml(item.title)}</span>
+                            <span class="plan-chip">${isAcc ? "Acc Premium" : "Custom Pack"}</span>
+                            ${statusBadge(item.status)}
+                        </div>
+                        ${maskedInfoHtml}
+                        <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">
+                            Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(item.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(item.price_coin)}</strong> • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(item.created_at))}
+                        </div>
+                    </div>
+                    ${item.status === "AVAILABLE" ? `<button type="button" class="btn btn-outline btn-sm" data-del-listing="${Number(item.id)}">${API.icon("trash")} Gỡ</button>` : ""}
+                </div>
+            `;
+        }).join("")}</div>`;
+
+        container.querySelectorAll("[data-del-listing]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const id = Number(btn.dataset.delListing);
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.textContent = "Đang gỡ...";
+                try {
+                    const res = await API.request("/api/seller/listings/delete", {
+                        method: "POST",
+                        body: { listing_id: id }
+                    });
+                    API.showToast(res.data?.message || (res.ok ? "Đã gỡ sản phẩm!" : "Không thể gỡ!"), res.ok ? "success" : "error");
+                    if (res.ok) await refreshSellerListings();
+                } finally {
+                    if (document.body.contains(btn)) {
+                        btn.disabled = false;
+                        btn.innerHTML = orig;
+                    }
+                }
+            });
+        });
+    }
+
+    async function refreshSellerListings() {
+        if (!currentUser || !currentUser.is_seller) return;
+        const res = await API.request("/api/seller/listings", { silentAuthCheck: true });
+        if (res.ok && res.data?.success) {
+            sellerListings = Array.isArray(res.data.listings) ? res.data.listings : [];
+            renderSellerListings();
+        }
+    }
+
     // ==================== TAB 3: LỊCH SỬ GIAO DỊCH ====================
 
     function orderTypeLabel(type) {
         if (type === "TOPUP_COIN") return "Nạp Coin";
         if (type === "DIRECT_BUY") return "Mua nhanh Bank";
         if (type === "DIRECT_RENEW") return "Gia hạn nhanh Bank";
+        if (type === "BUY_LISTING") return "Mua Acc / Pack (Bank)";
         return type || "Giao dịch";
     }
 
@@ -1059,24 +1305,33 @@
     // ==================== DATA LOADING & INIT ====================
 
     async function refreshPanelData() {
-        const [me, keysRes, histRes] = await Promise.all([
+        const [me, keysRes, purchasesRes, histRes] = await Promise.all([
             API.getMe(),
             API.request("/me/keys"),
+            API.request("/me/purchases"),
             API.request("/me/history")
         ]);
 
         if (me) {
             currentUser = me;
             updateWalletDisplay();
+            syncSellerTabVisibility();
         }
         if (keysRes.ok && keysRes.data?.success) {
             userKeys = Array.isArray(keysRes.data.keys) ? keysRes.data.keys : [];
             renderKeys();
         }
+        if (purchasesRes.ok && purchasesRes.data?.success) {
+            userPurchases = Array.isArray(purchasesRes.data.purchases) ? purchasesRes.data.purchases : [];
+            renderPurchases();
+        }
         if (histRes.ok && histRes.data?.success) {
             historyLogs = Array.isArray(histRes.data.logs) ? histRes.data.logs : [];
             historyOrders = Array.isArray(histRes.data.orders) ? histRes.data.orders : [];
             renderHistory();
+        }
+        if (currentUser && currentUser.is_seller) {
+            await refreshSellerListings();
         }
     }
 
@@ -1201,6 +1456,98 @@
             if (e.target.id === "resetIpModal") closeResetIpModal();
         });
 
+        // Seller Wizard Events (Bước 1 -> Bước 2 -> Bước 3)
+        document.querySelectorAll("[data-seller-cat]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                selectedSellerCategory = btn.dataset.sellerCat;
+                updateSellerWizardVisibility();
+            });
+        });
+
+        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle", "sellerPackDelivery"].forEach(id => {
+            document.getElementById(id)?.addEventListener("input", updateSellerWizardVisibility);
+        });
+
+        document.getElementById("sellerPriceVnd")?.addEventListener("input", (e) => {
+            const vnd = Math.max(0, Math.floor(Number(e.target.value || 0)));
+            const coinInp = document.getElementById("sellerPriceCoin");
+            if (coinInp && !sellerPriceCoinTouched) {
+                coinInp.value = vnd > 0 ? String(API.vndToCoin(vnd)) : "";
+            }
+        });
+        document.getElementById("sellerPriceCoin")?.addEventListener("input", () => {
+            sellerPriceCoinTouched = true;
+        });
+
+        document.getElementById("refreshSellerListingsBtn")?.addEventListener("click", refreshSellerListings);
+
+        document.getElementById("sellerCreateForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!currentUser || !currentUser.is_seller) {
+                API.showToast("Bạn chưa được cấp quyền Seller!", "error");
+                return;
+            }
+            if (!selectedSellerCategory) {
+                API.showToast("Vui lòng chọn loại sản phẩm trước!", "error");
+                return;
+            }
+
+            const priceVnd = Math.floor(Number(document.getElementById("sellerPriceVnd")?.value || 0));
+            const priceCoin = Math.floor(Number(document.getElementById("sellerPriceCoin")?.value || 0));
+            if (!Number.isFinite(priceVnd) || priceVnd < 10000 || priceVnd % 1000 !== 0) {
+                API.showToast("Giá tiền VNĐ phải tối thiểu 10.000đ và là bội số 1.000đ!", "error");
+                return;
+            }
+            if (!Number.isFinite(priceCoin) || priceCoin < 1) {
+                API.showToast("Giá Coin phải tối thiểu 1 Coin!", "error");
+                return;
+            }
+
+            const payload = {
+                category: selectedSellerCategory,
+                price_vnd: priceVnd,
+                price_coin: priceCoin
+            };
+            if (selectedSellerCategory === "ACC_PREMIUM") {
+                payload.account_email = String(document.getElementById("sellerAccEmail")?.value || "").trim();
+                payload.account_password = String(document.getElementById("sellerAccPassword")?.value || "").trim();
+                payload.title = String(document.getElementById("sellerAccTitle")?.value || "").trim() || "Acc Minecraft Premium";
+            } else {
+                payload.title = String(document.getElementById("sellerPackTitle")?.value || "").trim();
+                payload.delivery_content = String(document.getElementById("sellerPackDelivery")?.value || "").trim();
+                payload.description = String(document.getElementById("sellerPackDesc")?.value || "").trim();
+            }
+
+            const btn = document.getElementById("sellerSubmitBtn");
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Đang đăng bán...";
+            try {
+                const res = await API.request("/api/seller/listings", {
+                    method: "POST",
+                    body: payload
+                });
+                if (!res.ok || !res.data?.success) {
+                    API.showToast(res.data?.message || "Đăng bán thất bại!", "error");
+                    return;
+                }
+                API.showToast(res.data.message || "Đăng bán thành công!", "success");
+                // Xóa sạch form nhập ngay lập tức để không giữ lại mật khẩu trong DOM!
+                document.getElementById("sellerCreateForm")?.reset();
+                sellerPriceCoinTouched = false;
+                selectedSellerCategory = "";
+                updateSellerWizardVisibility();
+                await refreshSellerListings();
+            } catch (_) {
+                API.showToast("Có lỗi xảy ra khi đăng bán sản phẩm!", "error");
+            } finally {
+                if (btn && document.body.contains(btn)) {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                }
+            }
+        });
+
         document.getElementById("topupAmountInput")?.addEventListener("input", updateTopupPreview);
 
         document.getElementById("topupForm")?.addEventListener("submit", async (e) => {
@@ -1261,6 +1608,7 @@
         API.ScrollReveal?.observe(document.getElementById("panelContent"));
 
         updateWalletDisplay();
+        syncSellerTabVisibility();
         renderTopupPresets();
         bindEvents();
 

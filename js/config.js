@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * Cấu hình trung tâm TovaCore Store — Đồng bộ 100% với Admin Panel & Cloudflare D1
+ * Cấu hình trung tâm TovaStore — Đồng bộ 100% với Admin Panel & Cloudflare D1
  * Chạy mượt trên https://store.tovasmp.net/ và https://danhthanhkieu9-maker.github.io/Tova-store/
  * TUYỆT ĐỐI KHÔNG đặt secret, partner_key hay mật khẩu trong tệp công khai này.
  * ==============================================================================
@@ -15,7 +15,7 @@ window.TOVACORE_CONFIG = {
     // Thông tin ngân hàng dự phòng hiển thị VietQR (ưu tiên cấu hình từ Worker Secrets nếu có)
     BANK_ID: "MB",
     BANK_ACCOUNT_NO: "0123456789",
-    BANK_ACCOUNT_NAME: "TOVACORE ADMIN",
+    BANK_ACCOUNT_NAME: "TOVASTORE ADMIN",
 
     // Link Discord / Zalo Admin để khách liên hệ hỗ trợ nhanh
     ADMIN_DISCORD_URL: "https://discord.gg/ngQRYNXwm2",

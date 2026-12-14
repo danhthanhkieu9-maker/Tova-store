@@ -1,5 +1,5 @@
 /**
- * TovaCore Store — Lớp giao tiếp API đồng bộ Cloudflare D1 & Admin Panel
+ * TovaStore — Lớp giao tiếp API đồng bộ Cloudflare D1 & Admin Panel
  * - Xác thực xuyên tên miền qua Authorization: Bearer <session_token> (localStorage)
  * - Bọc toàn bộ fetch() trong try/catch/finally + AbortController timeout 12 giây
  * - Đọc phản hồi bằng res.text() rồi JSON.parse() an toàn (không crash khi server trả HTML)
@@ -67,7 +67,11 @@
         alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
         link: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
         copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-        refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>'
+        refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+        store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
+        crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>',
+        bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
     };
 
     function icon(name, extraClass = "") {
@@ -488,7 +492,7 @@
 
     function buildOrderSummaryText(order) {
         const lines = [
-            "=== XÁC NHẬN CHUYỂN KHOẢN TOVACORE STORE ===",
+            "=== XÁC NHẬN CHUYỂN KHOẢN TOVASTORE ===",
             `• Mã đơn hàng : ${order.order_code}`,
             `• Tài khoản   : ${cachedUser ? `${cachedUser.username} (${cachedUser.email})` : "—"}`,
             `• Nội dung    : ${order.title || order.order_type}`,
@@ -693,6 +697,55 @@
                         <a href="./panel.html" class="btn btn-outline btn-block">Mở Panel Quản Lý Key</a>
                     </div>
                 `;
+            } else if (order.order_type === "BUY_LISTING") {
+                const it = order.purchased_item;
+                if (it && it.category === "ACC_PREMIUM") {
+                    extraHtml = `
+                        <div class="bank-info-list" style="margin:16px 0; text-align:left;">
+                            <div class="bank-row">
+                                <span class="bank-row-label">Sản phẩm</span>
+                                <span class="bank-row-val">${escapeHtml(it.title || "Acc Premium")}</span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="bank-row-label">Gmail Acc</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="color:var(--gold);">${escapeHtml(it.account_email || "")}</span>
+                                    <button type="button" class="btn btn-outline btn-sm" id="qrCopyAccEmail">Copy</button>
+                                </span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="bank-row-label">Mật khẩu</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="color:var(--gold);">${escapeHtml(it.account_password || "")}</span>
+                                    <button type="button" class="btn btn-primary btn-sm" id="qrCopyAccPass">Copy</button>
+                                </span>
+                            </div>
+                        </div>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
+                    `;
+                } else if (it && it.category === "CUSTOM_PACK") {
+                    extraHtml = `
+                        <div class="bank-info-list" style="margin:16px 0; text-align:left;">
+                            <div class="bank-row">
+                                <span class="bank-row-label">Custom Pack</span>
+                                <span class="bank-row-val">${escapeHtml(it.title || "Custom Pack")}</span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="bank-row-label">Nội dung / Link</span>
+                                <span class="bank-row-val">
+                                    <span class="mono" style="word-break:break-all;">${escapeHtml(it.delivery_content || "")}</span>
+                                    <button type="button" class="btn btn-primary btn-sm" id="qrCopyPackDelivery">Copy</button>
+                                </span>
+                            </div>
+                        </div>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
+                    `;
+                } else {
+                    extraHtml = `
+                        <p style="color:var(--text-muted); margin:12px 0 18px;">Đơn hàng đã hoàn tất! Vào Panel → Đã mua để xem thông tin sản phẩm.</p>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Mở Panel → Đã mua</a>
+                    `;
+                }
             } else if (order.order_type === "DIRECT_RENEW") {
                 extraHtml = `
                     <p style="color:var(--text-muted); margin:12px 0 18px;">Thời hạn mới đã được cộng trực tiếp vào Key của bạn!</p>
@@ -714,6 +767,9 @@
                 </div>
             `;
             document.getElementById("qrCopyIssuedKey")?.addEventListener("click", () => copyToClipboard(order.issued_license_key, "Mã Key"));
+            document.getElementById("qrCopyAccEmail")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_email || "", "Gmail Acc Premium"));
+            document.getElementById("qrCopyAccPass")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_password || "", "Mật khẩu Acc Premium"));
+            document.getElementById("qrCopyPackDelivery")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.delivery_content || "", "Nội dung Custom Pack"));
             document.getElementById("qrDownloadPluginBtn")?.addEventListener("click", (e) => downloadPlugin(e.currentTarget));
             document.getElementById("qrDoneCloseBtn")?.addEventListener("click", () => this.close());
             showToast("Thanh toán thành công!", "success");

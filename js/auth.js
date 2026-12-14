@@ -43,8 +43,8 @@
         if (heading) heading.textContent = isRegister ? "Tạo tài khoản mới" : "Chào mừng trở lại";
         if (sub) {
             sub.textContent = isRegister
-                ? "Đăng ký miễn phí để mua Key, nạp Coin và quản lý các gói TovaCore."
-                : "Đăng nhập để mua gói và quản lý Key TovaCore của bạn.";
+                ? "Đăng ký miễn phí để mua Key, Acc Premium, nạp Coin và quản lý đơn hàng trên TovaStore."
+                : "Đăng nhập để mua sản phẩm và quản lý tài khoản TovaStore của bạn.";
         }
     }
 
