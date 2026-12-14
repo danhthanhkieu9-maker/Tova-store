@@ -72,7 +72,8 @@
         crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>',
         bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
         trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
-        upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
+        upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+        rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>'
     };
 
     function icon(name, extraClass = "") {
@@ -532,6 +533,92 @@
         }
     }
 
+    function renderBoostLinkFormHtml(boostOrder, idPrefix = "boostSubmit") {
+        const code = escapeHtml(boostOrder?.order_code || "");
+        const pkgTitle = escapeHtml(boostOrder?.package_title || "Boost Server Discord");
+        const countText = Number(boostOrder?.boost_count || 14);
+        const durText = escapeHtml(boostOrder?.duration_label || "1 Tháng");
+        return `
+            <div class="boost-link-box" id="${idPrefix}Box" style="text-align:left; margin:14px 0 16px;">
+                <div style="font-size:13px; font-weight:800; color:var(--orange); margin-bottom:6px;">
+                    ${icon("rocket")} Bước cuối: Gửi Link Mời Server Discord Cần Boost
+                </div>
+                <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+                    Gói: <strong>${pkgTitle}</strong> (${countText} Boost • ${durText}) • Mã đơn: <span class="mono" style="color:var(--gold);">${code}</span>
+                </div>
+                <form id="${idPrefix}Form">
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <label for="${idPrefix}Url">Link mời Server Discord (vĩnh viễn) <span style="color:#DC2626;">*</span></label>
+                        <input type="url" id="${idPrefix}Url" class="form-input mono" placeholder="https://discord.gg/tenserver" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:12px;">
+                        <label for="${idPrefix}Note">Ghi chú thêm (tùy chọn)</label>
+                        <input type="text" id="${idPrefix}Note" class="form-input" placeholder="VD: Tên server hoặc yêu cầu thêm...">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" id="${idPrefix}Btn">
+                        ${icon("rocket")} Gửi Link &amp; Yêu Cầu Boost Ngay
+                    </button>
+                </form>
+            </div>
+        `;
+    }
+
+    function bindBoostLinkForm(boostOrder, idPrefix = "boostSubmit", onSubmitted = null) {
+        const form = document.getElementById(`${idPrefix}Form`);
+        const box = document.getElementById(`${idPrefix}Box`);
+        if (!form || !boostOrder?.order_code) return;
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const urlInp = document.getElementById(`${idPrefix}Url`);
+            const noteInp = document.getElementById(`${idPrefix}Note`);
+            const btn = document.getElementById(`${idPrefix}Btn`);
+            const inviteUrl = String(urlInp?.value || "").trim();
+            const buyerNote = String(noteInp?.value || "").trim();
+
+            if (!inviteUrl) {
+                showToast("Vui lòng nhập link mời server Discord!", "error");
+                return;
+            }
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.textContent = "Đang gửi yêu cầu Boost...";
+            try {
+                const res = await request("/api/boost/submit-link", {
+                    method: "POST",
+                    body: {
+                        order_code: boostOrder.order_code,
+                        discord_invite_url: inviteUrl,
+                        buyer_note: buyerNote
+                    }
+                });
+                if (!res.ok || !res.data?.success) {
+                    showToast(res.data?.message || "Gửi link server Discord thất bại!", "error");
+                    return;
+                }
+                showToast(res.data.message || "Đã gửi yêu cầu Boost về Discord!", "success");
+                if (box) {
+                    const submittedUrl = res.data.boost_order?.discord_invite_url || inviteUrl;
+                    box.innerHTML = `
+                        <div class="alert-box alert-success" style="margin:0;">
+                            <strong>Đã gửi yêu cầu Boost Server Discord thành công!</strong><br>
+                            Link server: <a href="${escapeHtml(submittedUrl)}" target="_blank" rel="noopener noreferrer" class="mono" style="font-weight:700; word-break:break-all;">${escapeHtml(submittedUrl)}</a><br>
+                            Đội ngũ đã nhận thông báo qua Discord và sẽ tiến hành Boost + bấm duyệt hoàn tất sớm nhất. Bạn có thể theo dõi trạng thái trong <strong>Panel → Đã mua</strong>.
+                        </div>
+                    `;
+                }
+                if (typeof onSubmitted === "function") onSubmitted(res.data.boost_order);
+            } catch (_) {
+                showToast("Có lỗi xảy ra khi gửi link Discord!", "error");
+            } finally {
+                if (btn && document.body.contains(btn)) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
+        });
+    }
+
     function buildOrderSummaryText(order) {
         const lines = [
             "=== XÁC NHẬN CHUYỂN KHOẢN TOVASTORE ===",
@@ -809,6 +896,26 @@
                         <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Mở Panel → Đã mua</a>
                     `;
                 }
+            } else if (order.order_type === "BUY_BOOST") {
+                const bo = order.boost_order;
+                if (bo && bo.boost_status === "WAITING_LINK") {
+                    extraHtml = `
+                        ${renderBoostLinkFormHtml(bo, "qrBoostLink")}
+                        <a href="./panel.html?tab=purchases" class="btn btn-outline btn-block">Mở Panel → Đã mua</a>
+                    `;
+                } else if (bo && bo.discord_invite_url) {
+                    extraHtml = `
+                        <div class="alert-box alert-success" style="margin:14px 0; text-align:left;">
+                            Đã gửi link server Discord: <strong class="mono">${escapeHtml(bo.discord_invite_url)}</strong>
+                        </div>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trạng thái trong Panel → Đã mua</a>
+                    `;
+                } else {
+                    extraHtml = `
+                        <p style="color:var(--text-muted); margin:12px 0 18px;">Đơn Boost đã thanh toán! Vào Panel → Đã mua để gửi link mời server Discord.</p>
+                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Mở Panel → Đã mua</a>
+                    `;
+                }
             } else if (order.order_type === "DIRECT_RENEW") {
                 extraHtml = `
                     <p style="color:var(--text-muted); margin:12px 0 18px;">Thời hạn mới đã được cộng trực tiếp vào Key của bạn!</p>
@@ -835,6 +942,9 @@
             document.getElementById("qrCopyPackDelivery")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.delivery_content || "", "Nội dung Custom Pack"));
             document.getElementById("qrDownloadPackBtn")?.addEventListener("click", (e) => downloadPack(order.purchased_item?.id, e.currentTarget));
             document.getElementById("qrDownloadPluginBtn")?.addEventListener("click", (e) => downloadPlugin(e.currentTarget));
+            if (order.order_type === "BUY_BOOST" && order.boost_order && order.boost_order.boost_status === "WAITING_LINK") {
+                bindBoostLinkForm(order.boost_order, "qrBoostLink");
+            }
             document.getElementById("qrDoneCloseBtn")?.addEventListener("click", () => this.close());
             showToast("Thanh toán thành công!", "success");
         }
@@ -910,6 +1020,8 @@
         ScrollReveal,
         downloadPlugin,
         downloadPack,
+        renderBoostLinkFormHtml,
+        bindBoostLinkForm,
         getBankInfo,
         buildVietQrUrl,
         QrModal,

@@ -27,12 +27,17 @@
     ];
 
     let currentUser = null;
-    let pendingAction = null; // { type: "buy", planId } | { type: "buy_listing", listingId } | { type: "panel" }
+    let pendingAction = null; // { type: "buy", planId } | { type: "buy_listing", listingId } | { type: "buy_boost", packageId } | { type: "panel" }
     let authCheckDone = false;
     let marketplaceListings = [];
+    let boostPackages = [];
 
     function getListingById(listingId) {
         return marketplaceListings.find(l => Number(l.id) === Number(listingId)) || null;
+    }
+
+    function getBoostPackageById(pkgId) {
+        return boostPackages.find(p => Number(p.id) === Number(pkgId)) || null;
     }
 
     function getPlanById(planId) {
@@ -196,6 +201,44 @@
                 API.ScrollReveal?.observe(packSection);
             }
         }
+
+        const boostSection = document.getElementById("discord-boost");
+        const boostGrid = document.getElementById("discordBoostGrid");
+        const navBoost = document.getElementById("navDiscordBoostLink");
+        if (navBoost) navBoost.style.display = boostPackages.length ? "inline-flex" : "none";
+
+        if (boostSection && boostGrid) {
+            if (!boostPackages.length) {
+                boostSection.style.display = "none";
+                boostGrid.innerHTML = "";
+            } else {
+                boostSection.style.display = "block";
+                const alreadyVis = preserveVisible && boostGrid.querySelector(".plan-card.is-visible");
+                const revealCls = alreadyVis ? "reveal-up is-visible" : "reveal-up";
+                boostGrid.innerHTML = boostPackages.map((pkg, idx) => `
+                    <article class="plan-card mp-item-card ${revealCls}" data-reveal-delay="${(idx % 4) * 65}">
+                        <span class="plan-badge">BOOST DISCORD • ${Number(pkg.boost_count || 14)} BOOST</span>
+                        <div>
+                            <h3 class="plan-name">${API.escapeHtml(pkg.title || "Boost Server Discord")}</h3>
+                            <p class="plan-duration">Thời hạn: <strong>${API.escapeHtml(pkg.duration_label || "1 Tháng")}</strong> • Bởi <strong>${API.escapeHtml(pkg.seller_name || "TovaStore")}</strong></p>
+                            <div class="plan-price-vnd">${API.formatVnd(pkg.price_vnd)}</div>
+                            <div class="plan-price-coin">Hoặc ${API.formatCoin(pkg.price_coin)}</div>
+                            ${pkg.description ? `<p class="mp-item-desc">${API.escapeHtml(pkg.description)}</p>` : ""}
+                            <div class="mp-lock-pill">
+                                ${API.icon("rocket")} Thanh toán xong → hiện ngay mục gửi link Server Discord
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-block" data-buy-boost="${Number(pkg.id)}">
+                            Mua Boost Ngay
+                        </button>
+                    </article>
+                `).join("");
+                boostGrid.querySelectorAll("[data-buy-boost]").forEach(btn => {
+                    btn.addEventListener("click", () => handleBuyBoostClick(Number(btn.dataset.buyBoost)));
+                });
+                API.ScrollReveal?.observe(boostSection);
+            }
+        }
     }
 
     function renderNavbar() {
@@ -281,6 +324,14 @@
                 banner.innerHTML = `Bạn đang chọn <strong>${label}</strong>. Vui lòng <strong>đăng nhập hoặc đăng ký tài khoản TovaStore</strong> để nhận thông tin tài khoản an toàn vào mục Đã mua!`;
                 banner.style.display = "block";
             }
+        } else if (action && action.type === "buy_boost") {
+            const pkg = getBoostPackageById(action.packageId);
+            title.textContent = "Đăng nhập trước khi mua Boost Discord";
+            if (banner) {
+                const label = pkg ? `${API.escapeHtml(pkg.title)} (${API.formatVnd(pkg.price_vnd)})` : "gói Boost Server Discord";
+                banner.innerHTML = `Bạn đang chọn <strong>${label}</strong>. Vui lòng <strong>đăng nhập hoặc đăng ký tài khoản TovaStore</strong> để thanh toán và gửi link Server Discord an toàn!`;
+                banner.style.display = "block";
+            }
         } else if (action && action.type === "panel") {
             title.textContent = "Đăng nhập để mở Panel";
             if (banner) {
@@ -310,6 +361,7 @@
         // Đồng bộ lại danh sách gói & sản phẩm theo tài khoản + IP vừa đăng nhập
         const cfgData = await API.loadPublicConfig(true);
         marketplaceListings = Array.isArray(cfgData?.marketplace?.listings) ? cfgData.marketplace.listings : [];
+        boostPackages = Array.isArray(cfgData?.marketplace?.boost_packages) ? cfgData.marketplace.boost_packages : [];
         renderPricing(true);
         renderMarketplace(true);
 
@@ -319,6 +371,15 @@
         if (!nextAction) return;
         if (nextAction.type === "panel") {
             window.location.href = "./panel.html";
+            return;
+        }
+        if (nextAction.type === "buy_boost") {
+            const foundPkg = getBoostPackageById(nextAction.packageId);
+            if (!foundPkg) {
+                API.showToast("Gói Boost này không còn khả dụng!", "error");
+                return;
+            }
+            openBoostCheckoutModal(foundPkg.id);
             return;
         }
         if (nextAction.type === "buy_listing") {
@@ -767,9 +828,185 @@
 
     async function refreshPublicMarketplace() {
         const res = await API.request("/api/marketplace/listings", { silentAuthCheck: true });
-        if (res.ok && res.data?.success && Array.isArray(res.data.listings)) {
-            marketplaceListings = res.data.listings;
+        if (res.ok && res.data?.success) {
+            if (Array.isArray(res.data.listings)) marketplaceListings = res.data.listings;
+            if (Array.isArray(res.data.boost_packages)) boostPackages = res.data.boost_packages;
             renderMarketplace(true);
+        }
+    }
+
+    // ==================== CHECKOUT MODAL CHO BOOST SERVER DISCORD ====================
+    // Quy tắc: NGƯỜI MUA PHẢI THANH TOÁN TRƯỚC -> SAU KHI THANH TOÁN MỚI HIỆN MỤC GỬI LINK DISCORD!
+
+    function handleBuyBoostClick(packageId) {
+        const pkg = getBoostPackageById(packageId);
+        if (!pkg) {
+            API.showToast("Gói Boost này không còn khả dụng!", "error");
+            return;
+        }
+        if (!currentUser) {
+            openAuthModal("login", { type: "buy_boost", packageId: pkg.id });
+            return;
+        }
+        openBoostCheckoutModal(pkg.id);
+    }
+
+    function openBoostCheckoutModal(packageId) {
+        const pkg = getBoostPackageById(packageId);
+        if (!pkg || !currentUser) return;
+
+        const body = document.getElementById("checkoutModalBody");
+        const title = document.getElementById("checkoutModalTitle");
+        title.textContent = "Thanh toán — Boost Server Discord";
+
+        const costCoin = Number(pkg.price_coin || API.vndToCoin(pkg.price_vnd));
+        const userCoins = Number(currentUser.coin_balance || 0);
+        const hasEnoughCoin = userCoins >= costCoin;
+        const shortfallCoin = Math.max(0, costCoin - userCoins);
+        const rate = Number(CFG.COIN_RATE_VND || 1);
+        const suggestedTopupVnd = Math.max(10000, Math.ceil((shortfallCoin * rate) / 1000) * 1000);
+
+        const coinActionHtml = hasEnoughCoin
+            ? `<button type="button" class="btn btn-primary btn-block" id="btnBuyBoostCoin">Thanh toán ngay (${API.formatCoin(costCoin)})</button>`
+            : `
+                <div class="alert-box alert-warn" style="margin-bottom: 10px;">
+                    Số dư ví còn thiếu <strong>${API.formatCoin(shortfallCoin)}</strong> để mua gói Boost này.
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <a href="./panel.html?tab=topup&amount=${suggestedTopupVnd}" class="btn btn-outline btn-sm btn-block">Nạp thêm Coin</a>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSwitchBoostBank">Mua nhanh Bank</button>
+                </div>
+            `;
+
+        body.innerHTML = `
+            <div class="bank-info-list" style="margin-bottom: 14px;">
+                <div class="bank-row">
+                    <span class="bank-row-label">Gói dịch vụ</span>
+                    <span class="bank-row-val">${API.escapeHtml(pkg.title)}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Chi tiết</span>
+                    <span class="bank-row-val">${Number(pkg.boost_count || 14)} Boost • ${API.escapeHtml(pkg.duration_label || "1 Tháng")}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Giá thanh toán</span>
+                    <span class="bank-row-val" style="color:var(--gold);">${API.formatVnd(pkg.price_vnd)} / ${API.formatCoin(costCoin)}</span>
+                </div>
+                <div class="bank-row">
+                    <span class="bank-row-label">Số dư ví hiện tại</span>
+                    <span class="bank-row-val mono">${API.formatCoin(userCoins)}</span>
+                </div>
+            </div>
+
+            <div class="alert-box alert-warn" style="margin-bottom: 14px;">
+                <strong>Lưu ý:</strong> Hoàn tất thanh toán trước — ngay sau khi thanh toán thành công, hệ thống sẽ mở ngay mục <strong>gửi link mời Server Discord</strong> để đội ngũ tiến hành Boost cho bạn!
+            </div>
+
+            <div class="pay-method-card">
+                <div class="pay-method-head">
+                    <h3>${API.icon("coin")} 1. Thanh toán bằng Ví Coin</h3>
+                    <span class="plan-chip">${API.formatCoin(costCoin)}</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+                    Trừ trực tiếp ví Coin và mở ngay khung gửi link mời Server Discord.
+                </p>
+                ${coinActionHtml}
+            </div>
+
+            <div class="pay-method-card" style="margin-bottom:0;">
+                <div class="pay-method-head">
+                    <h3>${API.icon("bank")} 2. Mua nhanh bằng Bank (Không cần nạp Coin)</h3>
+                    <span class="plan-chip">${API.formatVnd(pkg.price_vnd)}</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+                    Quét VietQR đúng số tiền — tiền vào là mở ngay khung gửi link mời Server Discord.
+                </p>
+                <button type="button" class="btn btn-outline btn-block" id="btnBuyBoostBank">
+                    Tạo mã VietQR Mua Ngay (${API.formatVnd(pkg.price_vnd)})
+                </button>
+            </div>
+        `;
+
+        document.getElementById("btnBuyBoostCoin")?.addEventListener("click", (e) => executeBoostCoinBuy(pkg, e.currentTarget));
+        document.getElementById("btnSwitchBoostBank")?.addEventListener("click", (e) => executeBoostBankBuy(pkg, e.currentTarget));
+        document.getElementById("btnBuyBoostBank")?.addEventListener("click", (e) => executeBoostBankBuy(pkg, e.currentTarget));
+        document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    async function executeBoostCoinBuy(pkg, btn) {
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Đang thanh toán...";
+        try {
+            const res = await API.request("/api/boost/buy/coin", {
+                method: "POST",
+                body: { package_id: pkg.id }
+            });
+            if (!res.ok || !res.data?.success) {
+                if (res.data?.code === "INSUFFICIENT_COINS" && currentUser) {
+                    currentUser.coin_balance = Number(res.data.current_coin ?? currentUser.coin_balance);
+                    renderNavbar();
+                    openBoostCheckoutModal(pkg.id);
+                }
+                API.showToast(res.data?.message || "Thanh toán thất bại!", "error");
+                return;
+            }
+
+            currentUser.coin_balance = Number(res.data.coin_balance ?? 0);
+            renderNavbar();
+            API.showToast("Thanh toán thành công! Hãy dán link mời Server Discord bên dưới.", "success");
+
+            const bo = res.data.boost_order;
+            const body = document.getElementById("checkoutModalBody");
+            body.innerHTML = `
+                <div style="text-align:center; padding: 6px 2px;">
+                    <div class="success-icon-circle">${API.icon("checkCircle", "tova-ico-xl")}</div>
+                    <h3 style="font-size:20px; color:#059669; margin-bottom:6px;">Thanh toán thành công!</h3>
+                    <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">
+                        Dán link mời Server Discord của bạn vào ô bên dưới để gửi yêu cầu Boost ngay lập tức.
+                    </p>
+                    ${API.renderBoostLinkFormHtml(bo, "coinBoostLink")}
+                    <a href="./panel.html?tab=purchases" class="btn btn-outline btn-block">Mở Panel → Đã mua</a>
+                </div>
+            `;
+            API.bindBoostLinkForm(bo, "coinBoostLink");
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi thanh toán Boost Discord!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+    }
+
+    async function executeBoostBankBuy(pkg, btn) {
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Đang tạo mã VietQR...";
+        try {
+            const res = await API.request("/orders/bank", {
+                method: "POST",
+                body: { order_type: "BUY_BOOST", package_id: pkg.id }
+            });
+            if (!res.ok || !res.data?.success || !res.data.order) {
+                API.showToast(res.data?.message || "Không thể tạo đơn VietQR!", "error");
+                return;
+            }
+            closeCheckoutModal();
+            API.QrModal.open(res.data.order, (_order, newBal) => {
+                if (currentUser && Number.isFinite(Number(newBal))) {
+                    currentUser.coin_balance = Number(newBal);
+                    renderNavbar();
+                }
+            });
+        } catch (_) {
+            API.showToast("Có lỗi xảy ra khi tạo đơn VietQR!", "error");
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
         }
     }
 
@@ -1017,6 +1254,7 @@
 
         const cfgData = await API.loadPublicConfig();
         marketplaceListings = Array.isArray(cfgData?.marketplace?.listings) ? cfgData.marketplace.listings : [];
+        boostPackages = Array.isArray(cfgData?.marketplace?.boost_packages) ? cfgData.marketplace.boost_packages : [];
         API.GoogleAuth.mount("#authModal .google-btn-slot", onAuthCompleted, showAuthError);
         if (CFG.PLUGIN && CFG.PLUGIN.version) {
             const pill = document.getElementById("heroVersionPill");

@@ -13,7 +13,10 @@
     let publicConfig = null;
     let userKeys = [];
     let userPurchases = [];
+    let userBoostOrders = [];
     let sellerListings = [];
+    let sellerBoostPackages = [];
+    let sellerBoostOrders = [];
     let selectedSellerCategory = "";
     let selectedPackFile = null;
     let sellerPriceCoinTouched = false;
@@ -977,21 +980,70 @@
     function renderPurchases() {
         const container = document.getElementById("purchasesContainer");
         const badge = document.getElementById("purchasesCountBadge");
-        if (badge) badge.textContent = String(userPurchases.length);
+        const totalCount = userPurchases.length + userBoostOrders.length;
+        if (badge) badge.textContent = String(totalCount);
         if (!container) return;
 
-        if (!userPurchases.length) {
+        if (!totalCount) {
             container.innerHTML = `
                 <div class="empty-state reveal-up is-visible">
-                    <h3>Bạn chưa mua Acc Premium hay Custom Pack nào</h3>
-                    <p>Thông tin Gmail &amp; Mật khẩu Acc Premium sau khi mua sẽ được mở khóa đầy đủ và lưu riêng tại đây.</p>
+                    <h3>Bạn chưa mua Acc Premium, Custom Pack hay Boost Discord nào</h3>
+                    <p>Mọi sản phẩm &amp; đơn Boost Server Discord bạn đã thanh toán sẽ hiển thị tại đây.</p>
                     <a href="./index.html#acc-premium" class="btn btn-primary">Xem sản phẩm trên TovaStore</a>
                 </div>
             `;
             return;
         }
 
-        container.innerHTML = `<div class="keys-grid">${userPurchases.map(item => {
+        const boostCardsHtml = userBoostOrders.map(bo => {
+            const st = String(bo.boost_status || "WAITING_LINK");
+            let statusChip = `<span class="card-status-badge card-status-wrong">Chờ bạn gửi link Discord</span>`;
+            if (st === "PROCESSING") statusChip = `<span class="card-status-badge card-status-pending">Đang tiến hành Boost</span>`;
+            if (st === "COMPLETED") statusChip = `<span class="card-status-badge card-status-success">Đã Boost hoàn tất</span>`;
+
+            let bodyHtml = "";
+            if (st === "WAITING_LINK") {
+                bodyHtml = API.renderBoostLinkFormHtml(bo, `panelBoost_${bo.id}`);
+            } else {
+                bodyHtml = `
+                    <div class="key-secret-box" style="margin-bottom:12px;">
+                        <div style="min-width:0;">
+                            <div class="expiry-label" style="margin-bottom:2px;">Link Server Discord đã gửi</div>
+                            <a href="${API.escapeHtml(bo.discord_invite_url || "#")}" target="_blank" rel="noopener noreferrer" class="key-code-text" style="color:var(--orange); text-decoration:underline; word-break:break-all;">
+                                ${API.escapeHtml(bo.discord_invite_url || "—")}
+                            </a>
+                            ${bo.buyer_note ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">Ghi chú: ${API.escapeHtml(bo.buyer_note)}</div>` : ""}
+                        </div>
+                    </div>
+                    ${st === "COMPLETED"
+                        ? `<div class="alert-box alert-success" style="margin-bottom:12px;">Server của bạn đã được Boost hoàn tất lúc <strong>${API.escapeHtml(API.formatDateTimeVN(bo.approved_at))}</strong>!</div>`
+                        : `<div class="alert-box alert-warn" style="margin-bottom:12px;">Yêu cầu Boost đã được gửi về Discord — vui lòng đợi Admin/Seller hoàn tất &amp; bấm duyệt!</div>`
+                    }
+                `;
+            }
+
+            return `
+                <article class="key-card reveal-up is-visible">
+                    <div class="key-card-top">
+                        <div class="product-tag">${API.icon("rocket")} ${API.escapeHtml(bo.package_title || "Boost Server Discord")}</div>
+                        ${statusChip}
+                    </div>
+                    ${bodyHtml}
+                    <div class="key-expiry-grid">
+                        <div class="expiry-box">
+                            <div class="expiry-label">Gói Boost</div>
+                            <div class="expiry-value">${Number(bo.boost_count || 14)} Boost • ${API.escapeHtml(bo.duration_label || "1 Tháng")}</div>
+                        </div>
+                        <div class="expiry-box">
+                            <div class="expiry-label">Đã thanh toán</div>
+                            <div class="expiry-value">${API.formatVnd(bo.amount_vnd)}</div>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }).join("");
+
+        const itemCardsHtml = userPurchases.map(item => {
             const isRevealed = revealedPurchases.has(item.id);
             const isAcc = item.category === "ACC_PREMIUM";
             const badgeText = isAcc ? "ACC PREMIUM" : "CUSTOM PACK";
@@ -1077,7 +1129,17 @@
                     ${actionFooterHtml}
                 </article>
             `;
-        }).join("")}</div>`;
+        }).join("");
+
+        container.innerHTML = `<div class="keys-grid">${boostCardsHtml}${itemCardsHtml}</div>`;
+
+        userBoostOrders.forEach(bo => {
+            if (bo.boost_status === "WAITING_LINK") {
+                API.bindBoostLinkForm(bo, `panelBoost_${bo.id}`, async () => {
+                    await refreshPanelData();
+                });
+            }
+        });
 
         container.querySelectorAll("[data-toggle-purchase]").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -1231,6 +1293,7 @@
     function updateSellerWizardVisibility() {
         const step2Acc = document.getElementById("sellerStep2Acc");
         const step2Pack = document.getElementById("sellerStep2Pack");
+        const step2Boost = document.getElementById("sellerStep2Boost");
         const step3Price = document.getElementById("sellerStep3Price");
 
         document.querySelectorAll("[data-seller-cat]").forEach(btn => {
@@ -1239,6 +1302,7 @@
 
         if (step2Acc) step2Acc.style.display = selectedSellerCategory === "ACC_PREMIUM" ? "block" : "none";
         if (step2Pack) step2Pack.style.display = selectedSellerCategory === "CUSTOM_PACK" ? "block" : "none";
+        if (step2Boost) step2Boost.style.display = selectedSellerCategory === "DISCORD_BOOST" ? "block" : "none";
 
         let step2Ready = false;
         if (selectedSellerCategory === "ACC_PREMIUM") {
@@ -1248,6 +1312,11 @@
         } else if (selectedSellerCategory === "CUSTOM_PACK") {
             const t = String(document.getElementById("sellerPackTitle")?.value || "").trim();
             step2Ready = t.length >= 3 && Boolean(selectedPackFile);
+        } else if (selectedSellerCategory === "DISCORD_BOOST") {
+            const t = String(document.getElementById("sellerBoostTitle")?.value || "").trim();
+            const cnt = Number(document.getElementById("sellerBoostCount")?.value || 0);
+            const dur = String(document.getElementById("sellerBoostDuration")?.value || "").trim();
+            step2Ready = t.length >= 3 && cnt >= 1 && cnt <= 100 && dur.length >= 1;
         }
 
         if (step3Price) {
@@ -1258,79 +1327,188 @@
     function renderSellerListings() {
         const container = document.getElementById("sellerListingsContainer");
         const badge = document.getElementById("sellerCountBadge");
-        if (badge) badge.textContent = String(sellerListings.length);
+        const totalPosted = sellerListings.length + sellerBoostPackages.length;
+        if (badge) badge.textContent = String(totalPosted);
         if (!container) return;
 
-        if (!sellerListings.length) {
+        if (!totalPosted) {
             container.innerHTML = `<div class="empty-state" style="padding:26px;"><p style="margin:0;">Bạn chưa đăng bán sản phẩm nào. Hãy chọn loại ở Bước 1 để bắt đầu!</p></div>`;
-            return;
-        }
+        } else {
+            const statusBadge = (st) => {
+                if (st === "SOLD") return `<span class="card-status-badge card-status-success">Đã bán</span>`;
+                if (st === "RESERVED") return `<span class="card-status-badge card-status-pending">Đang giữ đơn</span>`;
+                return `<span class="plan-chip">Đang bán</span>`;
+            };
 
-        const statusBadge = (st) => {
-            if (st === "SOLD") return `<span class="card-status-badge card-status-success">Đã bán</span>`;
-            if (st === "RESERVED") return `<span class="card-status-badge card-status-pending">Đang giữ đơn</span>`;
-            return `<span class="plan-chip">Đang bán</span>`;
-        };
-
-        container.innerHTML = `<div class="history-list">${sellerListings.map(item => {
-            const isAcc = item.category === "ACC_PREMIUM";
-            const maskedInfoHtml = isAcc
-                ? `
-                    <div class="seller-masked-row">
-                        <span>Gmail (đã che): <strong class="mono">${API.escapeHtml(item.masked_email || "***")}</strong></span>
-                        <span>Mật khẩu (đã che): <strong class="mono">${API.escapeHtml(item.masked_password || "***")}</strong></span>
-                    </div>
-                `
-                : (item.has_file
-                    ? `
-                        <div class="seller-masked-row">
-                            <span>Tệp đã upload: <strong class="mono">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(item.pack_file_size)})</span>
-                        </div>
-                    `
-                    : `
-                        <div class="seller-masked-row">
-                            <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
-                        </div>
-                    `);
-            return `
+            const boostPkgHtml = sellerBoostPackages.map(pkg => `
                 <div class="history-item" style="align-items:flex-start;">
                     <div style="flex:1; min-width:210px;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:14.5px;">
-                            <span>${API.escapeHtml(item.title)}</span>
-                            <span class="plan-chip">${isAcc ? "Acc Premium" : "Custom Pack"}</span>
-                            ${statusBadge(item.status)}
+                            <span>${API.escapeHtml(pkg.title)}</span>
+                            <span class="plan-chip">Boost Discord • ${Number(pkg.boost_count)} Boost (${API.escapeHtml(pkg.duration_label)})</span>
                         </div>
-                        ${maskedInfoHtml}
                         <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">
-                            Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(item.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(item.price_coin)}</strong> • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(item.created_at))}
+                            Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(pkg.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(pkg.price_coin)}</strong> • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(pkg.created_at))}
                         </div>
                     </div>
-                    ${item.status === "AVAILABLE" ? `<button type="button" class="btn btn-outline btn-sm" data-del-listing="${Number(item.id)}">${API.icon("trash")} Gỡ</button>` : ""}
+                    <button type="button" class="btn btn-outline btn-sm" data-del-boost-pkg="${Number(pkg.id)}">${API.icon("trash")} Gỡ</button>
                 </div>
-            `;
-        }).join("")}</div>`;
+            `).join("");
 
-        container.querySelectorAll("[data-del-listing]").forEach(btn => {
-            btn.addEventListener("click", async () => {
-                const id = Number(btn.dataset.delListing);
-                const orig = btn.innerHTML;
-                btn.disabled = true;
-                btn.textContent = "Đang gỡ...";
-                try {
-                    const res = await API.request("/api/seller/listings/delete", {
-                        method: "POST",
-                        body: { listing_id: id }
-                    });
-                    API.showToast(res.data?.message || (res.ok ? "Đã gỡ sản phẩm!" : "Không thể gỡ!"), res.ok ? "success" : "error");
-                    if (res.ok) await refreshSellerListings();
-                } finally {
-                    if (document.body.contains(btn)) {
-                        btn.disabled = false;
-                        btn.innerHTML = orig;
+            const normalItemsHtml = sellerListings.map(item => {
+                const isAcc = item.category === "ACC_PREMIUM";
+                const maskedInfoHtml = isAcc
+                    ? `
+                        <div class="seller-masked-row">
+                            <span>Gmail (đã che): <strong class="mono">${API.escapeHtml(item.masked_email || "***")}</strong></span>
+                            <span>Mật khẩu (đã che): <strong class="mono">${API.escapeHtml(item.masked_password || "***")}</strong></span>
+                        </div>
+                    `
+                    : (item.has_file
+                        ? `
+                            <div class="seller-masked-row">
+                                <span>Tệp đã upload: <strong class="mono">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(item.pack_file_size)})</span>
+                            </div>
+                        `
+                        : `
+                            <div class="seller-masked-row">
+                                <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
+                            </div>
+                        `);
+                return `
+                    <div class="history-item" style="align-items:flex-start;">
+                        <div style="flex:1; min-width:210px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:14.5px;">
+                                <span>${API.escapeHtml(item.title)}</span>
+                                <span class="plan-chip">${isAcc ? "Acc Premium" : "Custom Pack"}</span>
+                                ${statusBadge(item.status)}
+                            </div>
+                            ${maskedInfoHtml}
+                            <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">
+                                Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(item.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(item.price_coin)}</strong> • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(item.created_at))}
+                            </div>
+                        </div>
+                        ${item.status === "AVAILABLE" ? `<button type="button" class="btn btn-outline btn-sm" data-del-listing="${Number(item.id)}">${API.icon("trash")} Gỡ</button>` : ""}
+                    </div>
+                `;
+            }).join("");
+
+            container.innerHTML = `<div class="history-list">${boostPkgHtml}${normalItemsHtml}</div>`;
+
+            container.querySelectorAll("[data-del-boost-pkg]").forEach(btn => {
+                btn.addEventListener("click", async () => {
+                    const id = Number(btn.dataset.delBoostPkg);
+                    const orig = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.textContent = "Đang gỡ...";
+                    try {
+                        const res = await API.request("/api/seller/boost/delete", {
+                            method: "POST",
+                            body: { package_id: id }
+                        });
+                        API.showToast(res.data?.message || (res.ok ? "Đã gỡ gói Boost!" : "Không thể gỡ!"), res.ok ? "success" : "error");
+                        if (res.ok) await refreshSellerListings();
+                    } finally {
+                        if (document.body.contains(btn)) {
+                            btn.disabled = false;
+                            btn.innerHTML = orig;
+                        }
                     }
-                }
+                });
             });
-        });
+
+            container.querySelectorAll("[data-del-listing]").forEach(btn => {
+                btn.addEventListener("click", async () => {
+                    const id = Number(btn.dataset.delListing);
+                    const orig = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.textContent = "Đang gỡ...";
+                    try {
+                        const res = await API.request("/api/seller/listings/delete", {
+                            method: "POST",
+                            body: { listing_id: id }
+                        });
+                        API.showToast(res.data?.message || (res.ok ? "Đã gỡ sản phẩm!" : "Không thể gỡ!"), res.ok ? "success" : "error");
+                        if (res.ok) await refreshSellerListings();
+                    } finally {
+                        if (document.body.contains(btn)) {
+                            btn.disabled = false;
+                            btn.innerHTML = orig;
+                        }
+                    }
+                });
+            });
+        }
+
+        // Render danh sách đơn Boost Server Discord cần Seller duyệt sau khi boost xong
+        const boostSec = document.getElementById("sellerBoostOrdersSection");
+        const boostCont = document.getElementById("sellerBoostOrdersContainer");
+        if (boostSec && boostCont) {
+            if (!sellerBoostOrders.length) {
+                boostSec.style.display = "none";
+                boostCont.innerHTML = "";
+            } else {
+                boostSec.style.display = "block";
+                boostCont.innerHTML = `<div class="history-list">${sellerBoostOrders.map(bo => {
+                    const st = bo.boost_status;
+                    const badgeHtml = st === "COMPLETED"
+                        ? `<span class="card-status-badge card-status-success">Đã Boost xong</span>`
+                        : (st === "PROCESSING"
+                            ? `<span class="card-status-badge card-status-pending">Cần Boost ngay</span>`
+                            : `<span class="card-status-badge card-status-wrong">Chờ khách gửi link</span>`);
+                    const linkRow = bo.discord_invite_url
+                        ? `<div style="margin-top:6px; font-size:12.5px;">
+                               Link Discord: <a href="${API.escapeHtml(bo.discord_invite_url)}" target="_blank" rel="noopener noreferrer" class="mono" style="color:var(--orange); font-weight:700; word-break:break-all;">${API.escapeHtml(bo.discord_invite_url)}</a>
+                               <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px; padding:2px 8px;" data-copy-sboost="${API.escapeHtml(bo.discord_invite_url)}">Copy</button>
+                           </div>`
+                        : `<div style="margin-top:4px; font-size:12px; color:var(--text-muted);">Khách đã thanh toán, đang chờ dán link mời server Discord...</div>`;
+                    return `
+                        <div class="history-item" style="align-items:flex-start;">
+                            <div style="flex:1; min-width:210px;">
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:14px;">
+                                    <span class="mono" style="color:var(--gold);">${API.escapeHtml(bo.order_code)}</span>
+                                    <span>${API.escapeHtml(bo.package_title)}</span>
+                                    ${badgeHtml}
+                                </div>
+                                <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">
+                                    Người mua: <strong>${API.escapeHtml(bo.buyer_username)}</strong> (${API.escapeHtml(bo.buyer_email)}) • ${API.formatVnd(bo.amount_vnd)}
+                                </div>
+                                ${linkRow}
+                                ${bo.buyer_note ? `<div style="font-size:11.5px; color:var(--text-dim); margin-top:3px;">Ghi chú: ${API.escapeHtml(bo.buyer_note)}</div>` : ""}
+                            </div>
+                            ${st === "PROCESSING"
+                                ? `<button type="button" class="btn btn-primary btn-sm" data-seller-approve-boost="${API.escapeHtml(bo.order_code)}">${API.icon("check")} Duyệt đã Boost xong</button>`
+                                : (st === "COMPLETED" ? `<span style="font-size:12px; color:#059669; font-weight:700;">Hoàn tất</span>` : "")}
+                        </div>
+                    `;
+                }).join("")}</div>`;
+
+                boostCont.querySelectorAll("[data-copy-sboost]").forEach(btn => {
+                    btn.addEventListener("click", () => API.copyToClipboard(btn.dataset.copySboost, "Link Server Discord"));
+                });
+                boostCont.querySelectorAll("[data-seller-approve-boost]").forEach(btn => {
+                    btn.addEventListener("click", async () => {
+                        const code = btn.dataset.sellerApproveBoost;
+                        const orig = btn.innerHTML;
+                        btn.disabled = true;
+                        btn.textContent = "Đang duyệt...";
+                        try {
+                            const res = await API.request("/api/seller/boost/approve", {
+                                method: "POST",
+                                body: { order_code: code }
+                            });
+                            API.showToast(res.data?.message || (res.ok ? "Đã duyệt hoàn tất!" : "Lỗi duyệt!"), res.ok ? "success" : "error");
+                            if (res.ok) await refreshSellerListings();
+                        } finally {
+                            if (document.body.contains(btn)) {
+                                btn.disabled = false;
+                                btn.innerHTML = orig;
+                            }
+                        }
+                    });
+                });
+            }
+        }
     }
 
     async function refreshSellerListings() {
@@ -1338,6 +1516,8 @@
         const res = await API.request("/api/seller/listings", { silentAuthCheck: true });
         if (res.ok && res.data?.success) {
             sellerListings = Array.isArray(res.data.listings) ? res.data.listings : [];
+            sellerBoostPackages = Array.isArray(res.data.boost_packages) ? res.data.boost_packages : [];
+            sellerBoostOrders = Array.isArray(res.data.boost_orders) ? res.data.boost_orders : [];
             renderSellerListings();
         }
     }
@@ -1349,6 +1529,7 @@
         if (type === "DIRECT_BUY") return "Mua nhanh Bank";
         if (type === "DIRECT_RENEW") return "Gia hạn nhanh Bank";
         if (type === "BUY_LISTING") return "Mua Acc / Pack (Bank)";
+        if (type === "BUY_BOOST") return "Boost Discord (Bank)";
         return type || "Giao dịch";
     }
 
@@ -1474,6 +1655,7 @@
         }
         if (purchasesRes.ok && purchasesRes.data?.success) {
             userPurchases = Array.isArray(purchasesRes.data.purchases) ? purchasesRes.data.purchases : [];
+            userBoostOrders = Array.isArray(purchasesRes.data.boost_orders) ? purchasesRes.data.boost_orders : [];
             renderPurchases();
         }
         if (histRes.ok && histRes.data?.success) {
@@ -1615,7 +1797,7 @@
             });
         });
 
-        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle"].forEach(id => {
+        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle", "sellerBoostTitle", "sellerBoostCount", "sellerBoostDuration"].forEach(id => {
             document.getElementById(id)?.addEventListener("input", updateSellerWizardVisibility);
         });
 
@@ -1705,6 +1887,11 @@
                 payload.account_email = String(document.getElementById("sellerAccEmail")?.value || "").trim();
                 payload.account_password = String(document.getElementById("sellerAccPassword")?.value || "").trim();
                 payload.title = String(document.getElementById("sellerAccTitle")?.value || "").trim() || "Acc Minecraft Premium";
+            } else if (selectedSellerCategory === "DISCORD_BOOST") {
+                payload.title = String(document.getElementById("sellerBoostTitle")?.value || "").trim();
+                payload.boost_count = Math.floor(Number(document.getElementById("sellerBoostCount")?.value || 14));
+                payload.duration_label = String(document.getElementById("sellerBoostDuration")?.value || "1 Tháng").trim() || "1 Tháng";
+                payload.description = String(document.getElementById("sellerBoostDesc")?.value || "").trim();
             } else {
                 payload.title = String(document.getElementById("sellerPackTitle")?.value || "").trim();
                 payload.description = String(document.getElementById("sellerPackDesc")?.value || "").trim();

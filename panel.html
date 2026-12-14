@@ -252,7 +252,11 @@
                                     </button>
                                     <button type="button" class="seller-type-btn" data-seller-cat="CUSTOM_PACK">
                                         <strong>Custom Pack</strong>
-                                        <span>Resource Pack / Config / Setup tùy chỉnh</span>
+                                        <span>Upload tệp Resource Pack / Config / Setup</span>
+                                    </button>
+                                    <button type="button" class="seller-type-btn" data-seller-cat="DISCORD_BOOST">
+                                        <strong>Boost Server Discord</strong>
+                                        <span>Dịch vụ Boost Discord (nhận webhook &amp; duyệt đơn)</span>
                                     </button>
                                 </div>
                             </div>
@@ -313,6 +317,29 @@
                                 </div>
                             </div>
 
+                            <!-- BƯỚC 2C: NHẬP THÔNG TIN GÓI BOOST SERVER DISCORD (Hiện sau khi chọn Boost Server Discord) -->
+                            <div class="seller-step-box" id="sellerStep2Boost" style="display: none;">
+                                <div class="seller-step-label">Bước 2 — Nhập thông tin gói Boost Server Discord</div>
+                                <div class="form-group">
+                                    <label for="sellerBoostTitle">1. Tên gói Boost <span style="color:#DC2626;">*</span></label>
+                                    <input type="text" id="sellerBoostTitle" class="form-input" placeholder="VD: 14 Boost Server Discord Level 3">
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="sellerBoostCount">2. Số lượng Boost <span style="color:#DC2626;">*</span></label>
+                                        <input type="number" id="sellerBoostCount" class="form-input mono" min="1" max="100" value="14">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="sellerBoostDuration">3. Thời hạn Boost <span style="color:#DC2626;">*</span></label>
+                                        <input type="text" id="sellerBoostDuration" class="form-input" value="1 Tháng" placeholder="VD: 1 Tháng / 3 Tháng">
+                                    </div>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label for="sellerBoostDesc">Mô tả ngắn (tùy chọn)</label>
+                                    <input type="text" id="sellerBoostDesc" class="form-input" placeholder="VD: Lên Boost trong 5–15 phút, bảo hành đầy đủ...">
+                                </div>
+                            </div>
+
                             <!-- BƯỚC 3: NHẬP GIÁ TIỀN (VNĐ) & COIN (Hiện tiếp sau khi điền đủ Bước 2) -->
                             <div class="seller-step-box" id="sellerStep3Price" style="display: none;">
                                 <div class="seller-step-label">Bước 3 — Đặt Giá Tiền (VNĐ) &amp; Giá Coin</div>
@@ -347,6 +374,14 @@
                             <button type="button" class="btn btn-outline btn-sm" id="refreshSellerListingsBtn">↻ Làm mới</button>
                         </div>
                         <div id="sellerListingsContainer"></div>
+
+                        <div id="sellerBoostOrdersSection" style="margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-subtle); display: none;">
+                            <div style="margin-bottom: 10px;">
+                                <h3 style="font-size: 16px; font-weight: 800; color: var(--orange);">Đơn Boost Server Discord Cần Duyệt</h3>
+                                <p style="font-size: 12px; color: var(--text-muted);">Sau khi boost xong server cho khách, bấm nút <strong>Duyệt đã Boost xong</strong> để hoàn tất đơn.</p>
+                            </div>
+                            <div id="sellerBoostOrdersContainer"></div>
+                        </div>
                     </div>
                 </div>
             </section>
