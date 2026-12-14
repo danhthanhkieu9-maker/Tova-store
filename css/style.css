@@ -2033,3 +2033,54 @@ a {
     border-radius: 14px;
     padding: 15px;
 }
+
+/* ============================ ACC PREMIUM STOCK / QUANTITY ============================ */
+
+.acc-qty-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #FFFBF0;
+    border: 1px solid rgba(217, 119, 6, 0.25);
+    margin-bottom: 12px;
+}
+
+.acc-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.acc-entries-list {
+    display: grid;
+    gap: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.acc-entry-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.acc-entry-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--orange);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+}
+
+.acc-entry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+}

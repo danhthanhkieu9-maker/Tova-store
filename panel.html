@@ -261,18 +261,24 @@
                                 </div>
                             </div>
 
-                            <!-- BƯỚC 2A: NHẬP GMAIL & MẬT KHẨU ACC PREMIUM (Hiện sau khi chọn Acc Premium) -->
+                            <!-- BƯỚC 2A: NHẬP SỐ LƯỢNG + GMAIL & MẬT KHẨU ACC PREMIUM (Hiện sau khi chọn Acc Premium) -->
                             <div class="seller-step-box" id="sellerStep2Acc" style="display: none;">
-                                <div class="seller-step-label">Bước 2 — Nhập thông tin Acc Premium</div>
-                                <div class="form-group">
-                                    <label for="sellerAccEmail">1. Nhập Gmail Acc Premium <span style="color:#DC2626;">*</span></label>
-                                    <input type="email" id="sellerAccEmail" class="form-input mono" placeholder="accpremium@gmail.com" autocomplete="off">
+                                <div class="seller-step-label">Bước 2 — Chọn số lượng &amp; Nhập thông tin Acc Premium</div>
+                                <div class="acc-qty-bar">
+                                    <div>
+                                        <label for="sellerAccQty" style="margin:0; font-weight:800;">Số lượng Acc Premium bán <span style="color:#DC2626;">*</span></label>
+                                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Khi khách mua hết số lượng này, bài đăng sẽ tự động gỡ bỏ khỏi cửa hàng!</div>
+                                    </div>
+                                    <div class="acc-qty-stepper">
+                                        <button type="button" class="btn btn-outline btn-sm" id="sellerAccQtyMinus" aria-label="Giảm số lượng">−</button>
+                                        <input type="number" id="sellerAccQty" class="form-input mono" min="1" max="50" value="1" style="width:68px; text-align:center; padding:6px;">
+                                        <button type="button" class="btn btn-outline btn-sm" id="sellerAccQtyPlus" aria-label="Tăng số lượng">+</button>
+                                    </div>
                                 </div>
-                                <div class="form-group">
-                                    <label for="sellerAccPassword">2. Nhập Mật khẩu Acc Premium <span style="color:#DC2626;">*</span></label>
-                                    <input type="password" id="sellerAccPassword" class="form-input mono" placeholder="Nhập mật khẩu tài khoản..." autocomplete="new-password">
-                                </div>
-                                <div class="form-group" style="margin-bottom: 0;">
+
+                                <div id="sellerAccRowsContainer" class="acc-entries-list"></div>
+
+                                <div class="form-group" style="margin-bottom: 0; margin-top: 12px;">
                                     <label for="sellerAccTitle">Tên hiển thị / Mô tả ngắn (tùy chọn)</label>
                                     <input type="text" id="sellerAccTitle" class="form-input" placeholder="VD: Acc Minecraft Premium Full Access (mặc định: Acc Minecraft Premium)">
                                 </div>

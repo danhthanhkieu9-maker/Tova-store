@@ -1290,6 +1290,51 @@
         return fileId;
     }
 
+    function getSellerAccDrafts() {
+        const rows = [];
+        document.querySelectorAll("#sellerAccRowsContainer .acc-entry-card").forEach(card => {
+            const em = card.querySelector("[data-acc-email]")?.value || "";
+            const pw = card.querySelector("[data-acc-pass]")?.value || "";
+            rows.push({ account_email: em, account_password: pw });
+        });
+        return rows;
+    }
+
+    function renderSellerAccRows(targetQty, resetAll = false) {
+        const cont = document.getElementById("sellerAccRowsContainer");
+        const qtyInp = document.getElementById("sellerAccQty");
+        if (!cont) return;
+        const qty = Math.max(1, Math.min(50, Math.floor(Number(targetQty || 1))));
+        if (qtyInp && Number(qtyInp.value) !== qty) qtyInp.value = String(qty);
+
+        const prev = resetAll ? [] : getSellerAccDrafts();
+        const cards = [];
+        for (let i = 0; i < qty; i++) {
+            const emVal = prev[i]?.account_email || "";
+            const pwVal = prev[i]?.account_password || "";
+            cards.push(`
+                <div class="acc-entry-card" data-acc-idx="${i}">
+                    <div class="acc-entry-title">Acc Premium #${i + 1}</div>
+                    <div class="acc-entry-grid">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Gmail Acc #${i + 1} <span style="color:#DC2626;">*</span></label>
+                            <input type="email" class="form-input mono" data-acc-email="${i}" value="${API.escapeHtml(emVal)}" placeholder="acc${i + 1}@gmail.com" autocomplete="off">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Mật khẩu Acc #${i + 1} <span style="color:#DC2626;">*</span></label>
+                            <input type="password" class="form-input mono" data-acc-pass="${i}" value="${API.escapeHtml(pwVal)}" placeholder="Nhập mật khẩu..." autocomplete="new-password">
+                        </div>
+                    </div>
+                </div>
+            `);
+        }
+        cont.innerHTML = cards.join("");
+        cont.querySelectorAll("input").forEach(inp => {
+            inp.addEventListener("input", updateSellerWizardVisibility);
+        });
+        updateSellerWizardVisibility();
+    }
+
     function updateSellerWizardVisibility() {
         const step2Acc = document.getElementById("sellerStep2Acc");
         const step2Pack = document.getElementById("sellerStep2Pack");
@@ -1306,9 +1351,12 @@
 
         let step2Ready = false;
         if (selectedSellerCategory === "ACC_PREMIUM") {
-            const em = String(document.getElementById("sellerAccEmail")?.value || "").trim();
-            const pw = String(document.getElementById("sellerAccPassword")?.value || "").trim();
-            step2Ready = em.includes("@") && em.length >= 5 && pw.length >= 3;
+            const drafts = getSellerAccDrafts();
+            step2Ready = drafts.length >= 1 && drafts.every(a => {
+                const em = String(a.account_email || "").trim();
+                const pw = String(a.account_password || "").trim();
+                return em.includes("@") && em.length >= 5 && pw.length >= 3;
+            });
         } else if (selectedSellerCategory === "CUSTOM_PACK") {
             const t = String(document.getElementById("sellerPackTitle")?.value || "").trim();
             step2Ready = t.length >= 3 && Boolean(selectedPackFile);
@@ -1357,38 +1405,55 @@
 
             const normalItemsHtml = sellerListings.map(item => {
                 const isAcc = item.category === "ACC_PREMIUM";
-                const maskedInfoHtml = isAcc
-                    ? `
-                        <div class="seller-masked-row">
-                            <span>Gmail (đã che): <strong class="mono">${API.escapeHtml(item.masked_email || "***")}</strong></span>
-                            <span>Mật khẩu (đã che): <strong class="mono">${API.escapeHtml(item.masked_password || "***")}</strong></span>
+                const stockRem = Number(item.stock_remaining ?? (item.status === "AVAILABLE" ? 1 : 0));
+                const stockTot = Number(item.stock_total ?? 1);
+                let maskedInfoHtml = "";
+                if (isAcc) {
+                    const accList = Array.isArray(item.masked_accounts) && item.masked_accounts.length
+                        ? item.masked_accounts
+                        : [{ masked_email: item.masked_email, masked_password: item.masked_password, status: item.status }];
+                    maskedInfoHtml = accList.map((a, idx) => `
+                        <div class="seller-masked-row" style="margin-top:4px;">
+                            ${accList.length > 1 ? `<span style="font-weight:700; color:var(--text-main);">#${idx + 1}</span>` : ""}
+                            <span>Gmail: <strong class="mono">${API.escapeHtml(a.masked_email || "***")}</strong></span>
+                            <span>MK: <strong class="mono">${API.escapeHtml(a.masked_password || "***")}</strong></span>
+                            <span style="font-size:11px; color:${a.status === "SOLD" ? "#059669" : "#D97706"}; font-weight:700;">(${a.status === "SOLD" ? "Đã bán" : (a.status === "RESERVED" ? "Đang giữ" : "Còn")})</span>
                         </div>
-                    `
-                    : (item.has_file
-                        ? `
-                            <div class="seller-masked-row">
-                                <span>Tệp đã upload: <strong class="mono">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(item.pack_file_size)})</span>
-                            </div>
-                        `
-                        : `
-                            <div class="seller-masked-row">
-                                <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
-                            </div>
-                        `);
+                    `).join("");
+                } else if (item.has_file) {
+                    maskedInfoHtml = `
+                        <div class="seller-masked-row">
+                            <span>Tệp đã upload: <strong class="mono">${API.escapeHtml(item.pack_filename || "CustomPack.zip")}</strong> (${API.formatBytes(item.pack_file_size)})</span>
+                        </div>
+                    `;
+                } else {
+                    maskedInfoHtml = `
+                        <div class="seller-masked-row">
+                            <span>Nội dung (đã che): <strong class="mono">${API.escapeHtml(item.masked_delivery || "***")}</strong></span>
+                        </div>
+                    `;
+                }
+
+                const accStockChip = isAcc
+                    ? (stockRem > 0
+                        ? `<span class="plan-chip">Còn ${stockRem}/${stockTot} acc</span>`
+                        : `<span class="card-status-badge card-status-success">Đã bán hết (Đã gỡ)</span>`)
+                    : statusBadge(item.status);
+
                 return `
                     <div class="history-item" style="align-items:flex-start;">
                         <div style="flex:1; min-width:210px;">
                             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:14.5px;">
                                 <span>${API.escapeHtml(item.title)}</span>
                                 <span class="plan-chip">${isAcc ? "Acc Premium" : "Custom Pack"}</span>
-                                ${statusBadge(item.status)}
+                                ${accStockChip}
                             </div>
                             ${maskedInfoHtml}
                             <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">
-                                Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(item.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(item.price_coin)}</strong> • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(item.created_at))}
+                                Giá: <strong class="mono" style="color:var(--gold);">${API.formatVnd(item.price_vnd)}</strong> / <strong class="mono">${API.formatCoin(item.price_coin)}</strong>${isAcc ? " / 1 acc" : ""} • Đăng lúc ${API.escapeHtml(API.formatDateTimeVN(item.created_at))}
                             </div>
                         </div>
-                        ${item.status === "AVAILABLE" ? `<button type="button" class="btn btn-outline btn-sm" data-del-listing="${Number(item.id)}">${API.icon("trash")} Gỡ</button>` : ""}
+                        ${item.status === "AVAILABLE" && (!isAcc || stockRem > 0) ? `<button type="button" class="btn btn-outline btn-sm" data-del-listing="${Number(item.id)}">${API.icon("trash")} Gỡ</button>` : ""}
                     </div>
                 `;
             }).join("");
@@ -1790,14 +1855,31 @@
         });
 
         // Seller Wizard Events (Bước 1 -> Bước 2 -> Bước 3)
+        renderSellerAccRows(1, true);
         document.querySelectorAll("[data-seller-cat]").forEach(btn => {
             btn.addEventListener("click", () => {
                 selectedSellerCategory = btn.dataset.sellerCat;
+                if (selectedSellerCategory === "ACC_PREMIUM" && !document.querySelectorAll("#sellerAccRowsContainer .acc-entry-card").length) {
+                    renderSellerAccRows(1, true);
+                }
                 updateSellerWizardVisibility();
             });
         });
 
-        ["sellerAccEmail", "sellerAccPassword", "sellerPackTitle", "sellerBoostTitle", "sellerBoostCount", "sellerBoostDuration"].forEach(id => {
+        document.getElementById("sellerAccQty")?.addEventListener("input", (e) => {
+            const v = Math.floor(Number(e.target.value || 1));
+            if (v >= 1 && v <= 50) renderSellerAccRows(v);
+        });
+        document.getElementById("sellerAccQtyMinus")?.addEventListener("click", () => {
+            const cur = Math.floor(Number(document.getElementById("sellerAccQty")?.value || 1));
+            renderSellerAccRows(Math.max(1, cur - 1));
+        });
+        document.getElementById("sellerAccQtyPlus")?.addEventListener("click", () => {
+            const cur = Math.floor(Number(document.getElementById("sellerAccQty")?.value || 1));
+            renderSellerAccRows(Math.min(50, cur + 1));
+        });
+
+        ["sellerPackTitle", "sellerBoostTitle", "sellerBoostCount", "sellerBoostDuration"].forEach(id => {
             document.getElementById(id)?.addEventListener("input", updateSellerWizardVisibility);
         });
 
@@ -1884,8 +1966,15 @@
                 price_coin: priceCoin
             };
             if (selectedSellerCategory === "ACC_PREMIUM") {
-                payload.account_email = String(document.getElementById("sellerAccEmail")?.value || "").trim();
-                payload.account_password = String(document.getElementById("sellerAccPassword")?.value || "").trim();
+                const accounts = getSellerAccDrafts().map(a => ({
+                    account_email: String(a.account_email || "").trim(),
+                    account_password: String(a.account_password || "").trim()
+                }));
+                if (!accounts.length) {
+                    API.showToast("Vui lòng nhập ít nhất 1 tài khoản Acc Premium!", "error");
+                    return;
+                }
+                payload.accounts = accounts;
                 payload.title = String(document.getElementById("sellerAccTitle")?.value || "").trim() || "Acc Minecraft Premium";
             } else if (selectedSellerCategory === "DISCORD_BOOST") {
                 payload.title = String(document.getElementById("sellerBoostTitle")?.value || "").trim();
@@ -1918,6 +2007,7 @@
                 API.showToast(res.data.message || "Đăng bán thành công!", "success");
                 // Xóa sạch form nhập ngay lập tức để không giữ lại mật khẩu/tệp trong DOM!
                 document.getElementById("sellerCreateForm")?.reset();
+                renderSellerAccRows(1, true);
                 setSelectedPackFile(null);
                 setPackUploadProgress(false, 0, "");
                 sellerPriceCoinTouched = false;

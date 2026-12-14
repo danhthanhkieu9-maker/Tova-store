@@ -829,29 +829,31 @@
             } else if (order.order_type === "BUY_LISTING") {
                 const it = order.purchased_item;
                 if (it && it.category === "ACC_PREMIUM") {
-                    extraHtml = `
-                        <div class="bank-info-list" style="margin:16px 0; text-align:left;">
+                    const accList = Array.isArray(it.accounts) && it.accounts.length
+                        ? it.accounts
+                        : [{ account_email: it.account_email, account_password: it.account_password }];
+                    extraHtml = accList.map((a, idx) => `
+                        <div class="bank-info-list" style="margin:12px 0; text-align:left;">
                             <div class="bank-row">
                                 <span class="bank-row-label">Sản phẩm</span>
-                                <span class="bank-row-val">${escapeHtml(it.title || "Acc Premium")}</span>
+                                <span class="bank-row-val">${escapeHtml(it.title || "Acc Premium")}${accList.length > 1 ? ` (#${idx + 1})` : ""}</span>
                             </div>
                             <div class="bank-row">
                                 <span class="bank-row-label">Gmail Acc</span>
                                 <span class="bank-row-val">
-                                    <span class="mono" style="color:var(--gold);">${escapeHtml(it.account_email || "")}</span>
-                                    <button type="button" class="btn btn-outline btn-sm" id="qrCopyAccEmail">Copy</button>
+                                    <span class="mono" style="color:var(--gold);">${escapeHtml(a.account_email || "")}</span>
+                                    <button type="button" class="btn btn-outline btn-sm" data-qr-copy-email="${idx}">Copy</button>
                                 </span>
                             </div>
                             <div class="bank-row">
                                 <span class="bank-row-label">Mật khẩu</span>
                                 <span class="bank-row-val">
-                                    <span class="mono" style="color:var(--gold);">${escapeHtml(it.account_password || "")}</span>
-                                    <button type="button" class="btn btn-primary btn-sm" id="qrCopyAccPass">Copy</button>
+                                    <span class="mono" style="color:var(--gold);">${escapeHtml(a.account_password || "")}</span>
+                                    <button type="button" class="btn btn-primary btn-sm" data-qr-copy-pass="${idx}">Copy</button>
                                 </span>
                             </div>
                         </div>
-                        <a href="./panel.html?tab=purchases" class="btn btn-primary btn-block">Xem trong Panel → Đã mua</a>
-                    `;
+                    `).join("") + `<a href="./panel.html?tab=purchases" class="btn btn-primary btn-block" style="margin-top:8px;">Xem trong Panel → Đã mua</a>`;
                 } else if (it && it.category === "CUSTOM_PACK") {
                     if (it.has_file) {
                         extraHtml = `
@@ -937,8 +939,21 @@
                 </div>
             `;
             document.getElementById("qrCopyIssuedKey")?.addEventListener("click", () => copyToClipboard(order.issued_license_key, "Mã Key"));
-            document.getElementById("qrCopyAccEmail")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_email || "", "Gmail Acc Premium"));
-            document.getElementById("qrCopyAccPass")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.account_password || "", "Mật khẩu Acc Premium"));
+            const qrAccs = Array.isArray(order.purchased_item?.accounts) && order.purchased_item.accounts.length
+                ? order.purchased_item.accounts
+                : [{ account_email: order.purchased_item?.account_email, account_password: order.purchased_item?.account_password }];
+            bodyEl.querySelectorAll("[data-qr-copy-email]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const a = qrAccs[Number(btn.dataset.qrCopyEmail)];
+                    if (a) copyToClipboard(a.account_email || "", "Gmail Acc Premium");
+                });
+            });
+            bodyEl.querySelectorAll("[data-qr-copy-pass]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const a = qrAccs[Number(btn.dataset.qrCopyPass)];
+                    if (a) copyToClipboard(a.account_password || "", "Mật khẩu Acc Premium");
+                });
+            });
             document.getElementById("qrCopyPackDelivery")?.addEventListener("click", () => copyToClipboard(order.purchased_item?.delivery_content || "", "Nội dung Custom Pack"));
             document.getElementById("qrDownloadPackBtn")?.addEventListener("click", (e) => downloadPack(order.purchased_item?.id, e.currentTarget));
             document.getElementById("qrDownloadPluginBtn")?.addEventListener("click", (e) => downloadPlugin(e.currentTarget));
